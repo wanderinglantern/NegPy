@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 
-from negpy.infrastructure.scanners.params import ScanParams
 
 pytest.importorskip("pyopticfilm")
 
@@ -247,3 +246,88 @@ def test_loader_strip_preview_yields_six_tiles(monkeypatch, _loader_ready, rig):
     assert [t.slot for t in tiles] == [1, 2, 3, 4, 5, 6]
     assert all(t.error is None and t.rgb is not None for t in tiles)
     assert [c["frame"] for c in rig.calls["scan"]] == [0, 1, 2, 3, 4, 5]
+
+
+_ID = _info_135i().device_id
+
+
+def _cancel() -> threading.Event:
+    return threading.Event()
+
+
+def _session_scan(session, frame: int):
+    return session.scan(_params(dpi=600, frame=frame), lambda *_: None, _cancel())
+
+
+def test_session_loads_once_and_scans_two_frames(monkeypatch, _loader_ready, rig):
+    session = _backend(monkeypatch).open_session(_ID)
+    _session_scan(session, 1)
+    _session_scan(session, 2)
+    session.close()
+    assert len(rig.scanners) == 1
+    assert [c["frame"] for c in rig.calls["scan"]] == [0, 1]
+    assert rig.count("load_holder") == 1
+
+
+def test_two_separate_opens_each_load_the_holder(monkeypatch, _loader_ready, rig):
+    backend = _backend(monkeypatch)
+    _run(backend, frame=1)
+    _run(backend, frame=2)
+    assert len(rig.scanners) == 2
+    assert rig.count("load_holder") == 2
+
+
+def test_session_scan_after_eject_is_refused(monkeypatch, _loader_ready, rig):
+    session = _backend(monkeypatch).open_session(_ID)
+    session.eject()
+    starts = len(rig.transport.starts)
+    with pytest.raises(RuntimeError, match="is closed"):
+        _session_scan(session, 1)
+    assert len(rig.transport.starts) == starts
+
+
+def test_scan_after_eject_with_the_holder_removed_is_refused(monkeypatch, _loader_ready, rig):
+    backend = _backend(monkeypatch)
+    backend.eject(_ID)
+    rig.transport.holder_present = False
+    starts = len(rig.transport.starts)
+    with pytest.raises(RuntimeError, match="No film holder is in the loader"):
+        _run(backend, frame=1)
+    assert len(rig.transport.starts) == starts
+
+
+def test_scan_after_eject_reloads_a_holder_left_in_the_slot(monkeypatch, _loader_ready, rig):
+    backend = _backend(monkeypatch)
+    backend.eject(_ID)
+    rig.transport.at_home = True  # An armed home stop reads set for an ejected holder; the mock leaves it clear.
+    _run(backend, frame=1)
+    assert rig.count("load_holder") == 1
+
+
+def test_holder_absent_is_refused_without_a_move(monkeypatch, _loader_ready, rig):
+    rig.transport.holder_present = False
+    backend = _backend(monkeypatch)
+    with pytest.raises(RuntimeError, match="No film holder is in the loader"):
+        _run(backend, frame=1)
+    with pytest.raises(RuntimeError, match="No film holder is in the loader"):
+        backend.open_session(_ID)
+    assert rig.transport.starts == []
+    assert all(s._closed for s in rig.scanners)
+    assert backend._sessions == {}
+
+
+def test_holder_inward_is_refused_with_the_eject_hint(monkeypatch, _loader_ready, rig):
+    rig.transport.at_home = False
+    with pytest.raises(RuntimeError, match="Click Eject"):
+        _run(_backend(monkeypatch), frame=1)
+    assert rig.transport.starts == []
+    assert rig.count("load_holder") == 0
+
+
+def test_service_reports_no_media_state_for_plustek(monkeypatch, _loader_ready, rig):
+    from negpy.services.scanning.service import ScannerService
+
+    service = ScannerService()
+    service._backend = _backend(monkeypatch)
+    assert service.media_loaded(_ID) is None
+    assert rig.scanners == []
