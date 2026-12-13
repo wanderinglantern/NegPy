@@ -111,8 +111,8 @@ def _supports_fixed_me(model: Any) -> bool:
 
 
 def _bring_up(scanner: Scanner) -> None:
-    """Initialize the ASIC and home the carriage. A locked model raises before any USB write:
-    a film loader (135i) must never be homed by the host."""
+    """Initialize the ASIC, then home the carriage or load the holder. A locked model raises before
+    any USB write. A film loader (135i) is never homed by the host: it loads the inserted holder."""
     if not model_is_scan_ready(scanner.model):
         msg = tr(
             "{model} ({asic}) cannot scan with pyOpticfilm in this release: only scan-ready pyopticfilm models are "
@@ -125,8 +125,26 @@ def _bring_up(scanner: Scanner) -> None:
         raise RuntimeError(msg)
     if not scanner.asic._initialized:
         scanner.asic.init()
-    if not scanner.asic.is_at_home():
+    if getattr(scanner.model, "film_loader", False):
+        _load_holder(scanner)
+    elif not scanner.asic.is_at_home():
         scanner.home()
+
+
+def _load_holder(scanner: Scanner) -> None:
+    """Pull an inserted holder in. A holder already loaded stays; a holder not at the start position needs an eject."""
+    if scanner.holder_loaded():
+        return
+    if not scanner.holder_present():
+        raise RuntimeError(tr("No film holder is in the loader. Insert a holder, then scan again."))
+    if not scanner.asic.is_at_home():
+        raise RuntimeError(tr("The film holder is not at the start position. Click Eject, insert the holder again, then scan."))
+    try:
+        scanner.load_holder()
+    except UsbError:
+        raise
+    except PlustekError as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def _to_scanner_device(info: UsbDeviceInfo) -> ScannerDevice:
@@ -507,7 +525,8 @@ class PlustekBackend:
 
         Progress uses 0–0.1 so a cold measure does not look hung. Film may stay
         loaded — shading runs at home before position feeds, like SilverFast.
-        GL128 only: other scan-ready leaves (7600i v1, 7600i v2, 8200i) calibrate live in-scan.
+        Flatbed GL128 only: other scan-ready leaves (7600i v1, 7600i v2, 8200i) calibrate live in-scan,
+        and a film loader calibrates inside its own scan session.
         """
         if cancel.is_set():
             raise RuntimeError(tr("Scan cancelled before start"))
@@ -516,7 +535,7 @@ class PlustekBackend:
         from pyopticfilm.scan.bringup import bringup_scan_geometry, is_gl128_opticfilm
         from pyopticfilm.scan.geometry import ScanGeometry
 
-        if not is_gl128_opticfilm(scanner.model):
+        if getattr(scanner.model, "film_loader", False) or not is_gl128_opticfilm(scanner.model):
             _safe_progress(progress, 0.1, tr("Calibrating"))
             return
 
@@ -564,14 +583,14 @@ class PlustekBackend:
         dpi: int,
         window: tuple[float, float, float, float] | None,
     ) -> object | None:
-        """Lab Full-window or crop geometry for GL128 scan-ready models (forced into scan)."""
+        """Lab Full-window or crop geometry for flatbed GL128 scan-ready models (forced into scan)."""
         from pyopticfilm.scan.bringup import (
             bringup_scan_geometry,
             crop_scan_geometry,
             is_gl128_opticfilm,
         )
 
-        if not is_gl128_opticfilm(scanner.model):
+        if getattr(scanner.model, "film_loader", False) or not is_gl128_opticfilm(scanner.model):
             return None
         if window is not None:
             geometry, _meta = crop_scan_geometry(scanner.model, dpi, window)

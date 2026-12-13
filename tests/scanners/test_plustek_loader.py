@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import pytest
 
@@ -115,3 +116,89 @@ def test_loader_area_composes_window_and_offset(window, offset_mm, expected):
         assert area is None
     else:
         assert area == pytest.approx(expected)
+
+
+@dataclass
+class _Recorder(MockFilmLoaderTransport):
+    """Mock 135i that records every motor START."""
+
+    starts: list[dict[int, int]] = field(default_factory=list)
+
+    def _after_register_write(self, addr: int, value: int) -> None:
+        if addr == 0x0F and value & 0xFF == 0x01:
+            self.starts.append(dict(self.registers))
+        super()._after_register_write(addr, value)
+
+
+@dataclass
+class _Rig:
+    transport: _Recorder
+    scanners: list[Scanner] = field(default_factory=list)
+    calls: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+
+    def count(self, name: str) -> int:
+        return len(self.calls.get(name, []))
+
+
+@pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+
+
+@pytest.fixture
+def rig(monkeypatch, tmp_path) -> _Rig:
+    """One shared mock transport; every open gets a new Scanner, as every real open does."""
+    transport = _Recorder()
+    rig = _Rig(transport)
+
+    def open_scanner(*_a, **_k) -> Scanner:
+        scanner = Scanner.open_fake(MODEL_135I, transport, calib_cache=tmp_path / "calib.json")
+        rig.scanners.append(scanner)
+        return scanner
+
+    monkeypatch.setattr(f"{_BACKEND}.Scanner.open", open_scanner)
+    for name in ("load_holder", "eject_holder", "scan", "home", "disarm_bringup_motor"):
+        original = getattr(Scanner, name)
+
+        def spy(self, *args, _name=name, _original=original, **kwargs):
+            rig.calls.setdefault(_name, []).append(kwargs)
+            return _original(self, *args, **kwargs)
+
+        monkeypatch.setattr(Scanner, name, spy)
+    return rig
+
+
+def _run(backend: PlustekBackend, **kwargs):
+    params = _params(dpi=600, **kwargs)
+    return backend.scan(_info_135i().device_id, params, lambda *_: None, threading.Event())
+
+
+def test_loader_scan_returns_rgb_and_ir_from_the_mock(monkeypatch, _loader_ready, rig):
+    result = _run(_backend(monkeypatch), capture_ir=True, frame=1)
+    assert result.rgb.ndim == 3 and result.rgb.shape[2] == 3
+    assert result.ir is not None
+    assert result.dpi == 600
+    assert rig.count("load_holder") == 1
+
+
+def test_loader_scan_skips_flatbed_geometry_and_calibration(monkeypatch, _loader_ready, rig):
+    _run(_backend(monkeypatch), frame=1)
+    assert rig.calls["scan"][0].get("geometry") is None
+    assert rig.count("disarm_bringup_motor") == 0
+
+
+def test_loader_is_never_homed(monkeypatch, _loader_ready, rig):
+    _run(_backend(monkeypatch), frame=1)
+    assert rig.count("home") == 0
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_locked_135i_writes_no_motor_start(monkeypatch, rig, held):
+    backend = _backend(monkeypatch)
+    with pytest.raises(RuntimeError, match="cannot scan with pyOpticfilm"):
+        if held:
+            backend.open_session(_info_135i().device_id)
+        else:
+            _run(backend, frame=1)
+    assert rig.transport.starts == []
+    assert rig.count("load_holder") == 0
