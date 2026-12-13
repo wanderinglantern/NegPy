@@ -234,3 +234,16 @@ def test_flatbed_session_eject_closes_and_returns_false(monkeypatch):
     assert session.eject() is False
     scanner.eject_holder.assert_not_called()
     scanner.close.assert_called_once()
+
+
+def test_loader_strip_preview_yields_six_tiles(monkeypatch, _loader_ready, rig):
+    from negpy.infrastructure.scanners.per_frame_roll import PerFrameRollSession
+
+    backend = _backend(monkeypatch)
+    device = backend.list_devices()[0]
+    session = PerFrameRollSession(backend, device, dpi=600)
+    tiles = list(session.preview(range(1, session.slot_count + 1), cancel=threading.Event()))
+
+    assert [t.slot for t in tiles] == [1, 2, 3, 4, 5, 6]
+    assert all(t.error is None and t.rgb is not None for t in tiles)
+    assert [c["frame"] for c in rig.calls["scan"]] == [0, 1, 2, 3, 4, 5]
