@@ -26,6 +26,7 @@ from negpy.infrastructure.scanners.params import (
     MultiExposureMode,
     ScanMode,
     ScanParams,
+    clamp_frame_offset_mm,
 )
 from pyopticfilm.device.select import model_for_device, model_is_scan_ready
 from pyopticfilm.exceptions import (
@@ -86,6 +87,19 @@ def _is_loader(model: Any) -> bool:
 
 def _loader_frame_capacity(model: Any) -> int:
     return (model.loader_travel_steps() - model.frame_feed_steps(0)) // model.frame_slot_steps()
+
+
+def _loader_area(
+    window: tuple[float, float, float, float] | None, offset_mm: float, pitch_mm: float
+) -> tuple[float, float, float, float] | None:
+    """Slot-normalized scan area: the window moved down by the feed offset and held inside the slot."""
+    offset = clamp_frame_offset_mm(offset_mm, pitch_mm) / pitch_mm
+    if window is None and offset == 0.0:
+        return None
+    x1, y1, x2, y2 = window if window is not None else (0.0, 0.0, 1.0, 1.0)
+    y2 = min(y2, 1.0 - offset)
+    y1 = min(y1, y2)
+    return (x1, offset + y1, x2, offset + y2)
 
 
 def _supports_fixed_me(model: Any) -> bool:
@@ -201,7 +215,13 @@ def _validate_params(params: ScanParams, *, model: Any | None = None) -> None:
     if depth not in bpp:
         raise RuntimeError(tr("Unsupported depth={value}; supported={value1}", value=depth, value1=sorted(bpp)))
 
-    if params.frame is not None:
+    if model is not None and _is_loader(model):
+        capacity = _loader_frame_capacity(model)
+        if params.frame is not None and not 1 <= params.frame <= capacity:
+            raise RuntimeError(
+                tr("Frame {value} is not on the holder. The holder has {value1} frames.", value=params.frame, value1=capacity)
+            )
+    elif params.frame is not None:
         raise RuntimeError(tr("Frame {value} requested but the device has no frame-selection option", value=params.frame))
     if params.auto_exposure:
         raise RuntimeError(tr("Auto-exposure requested but the device has no 'ae' option"))
@@ -433,7 +453,13 @@ class PlustekBackend:
                     _safe_progress(progress, 0.1, tr("Scanning"))
                 # "prime_skipped" when gl128_prime is off (default on both GL128 models).
 
-            scan_area = None if geometry is not None else window
+            loader = _is_loader(scanner.model)
+            if loader:
+                scan_area = _loader_area(window, params.frame_offset_mm, scanner.model.frame_slot_mm()[1])
+                loader_kwargs: dict[str, Any] = {"frame": (params.frame or 1) - 1}
+            else:
+                scan_area = None if geometry is not None else window
+                loader_kwargs = {}
             rgb_image = scanner.scan(
                 resolution=dpi,
                 mode="color",
@@ -447,6 +473,7 @@ class PlustekBackend:
                 infrared=capture_ir,
                 align_passes=True,
                 n_passes=n_passes,
+                **loader_kwargs,
             )
             ir_plane = np.asarray(rgb_image.ir) if capture_ir and rgb_image.ir is not None else None
         except ScanCancelled as exc:

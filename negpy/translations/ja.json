@@ -1242,6 +1242,7 @@
   "Frame {frame} clipped on {share:.0%} of the picture. Lower the exposure, then click Retake.": "フレーム {frame} は画面の {share:.0%} がクリッピングしています。露出を下げてから「リテイク」をクリックしてください。",
   "Frame {frame} failed after the film moved on. Move the film back one frame, then click Retake.": "フィルムが進んだ後にフレーム {frame} が失敗しました。フィルムを 1 コマ戻してから、リテイクをクリックしてください。",
   "Frame {slot} failed. Continuing…": "フレーム {slot} が失敗しました — 継続中…",
+  "Frame {value} is not on the holder. The holder has {value1} frames.": "フレーム {value} はホルダーにありません。ホルダーには {value1} フレームあります。",
   "Frame {value} is past the end of the loaded film (the scanner stopped at frame {value1})": "フレーム {value} は装填したフィルムの終端より先です (スキャナーはフレーム {value1} で停止しました)",
   "Frame {value} requested but the device has no frame-selection option": "フレーム {value} が要求されましたが、デバイスにフレーム選択のオプションがありません",
   "Frame {value} was not detected on this strip ({value1} found)": "このストリップでフレーム {value} は検出されませんでした ({value1} 検出)",

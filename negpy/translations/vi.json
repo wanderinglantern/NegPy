@@ -1242,6 +1242,7 @@
   "Frame {frame} clipped on {share:.0%} of the picture. Lower the exposure, then click Retake.": "Khung hình {frame} bị cắt ngưỡng trên {share:.0%} diện tích ảnh. Hãy giảm phơi sáng, rồi bấm Chụp lại.",
   "Frame {frame} failed after the film moved on. Move the film back one frame, then click Retake.": "Khung hình {frame} thất bại sau khi phim đã chạy tiếp. Lùi phim lại một khung hình, rồi bấm Chụp lại.",
   "Frame {slot} failed. Continuing…": "Khung hình {slot} thất bại. Đang tiếp tục…",
+  "Frame {value} is not on the holder. The holder has {value1} frames.": "Khung hình {value} không có trên khay phim. Khay phim có {value1} khung hình.",
   "Frame {value} is past the end of the loaded film (the scanner stopped at frame {value1})": "Khung hình {value} nằm sau cuối cuộn phim đã nạp (máy quét dừng ở khung hình {value1})",
   "Frame {value} requested but the device has no frame-selection option": "Đã yêu cầu khung hình {value} nhưng thiết bị không có tùy chọn chọn khung hình",
   "Frame {value} was not detected on this strip ({value1} found)": "Không phát hiện khung hình {value} trên dải này (tìm thấy {value1})",

@@ -1242,6 +1242,7 @@
   "Frame {frame} clipped on {share:.0%} of the picture. Lower the exposure, then click Retake.": "第 {frame} 帧画面有 {share:.0%} 截断。请降低曝光，然后点击“重拍”。",
   "Frame {frame} failed after the film moved on. Move the film back one frame, then click Retake.": "胶片前进后第 {frame} 帧失败。请把胶片退回一帧，然后点击重拍。",
   "Frame {slot} failed. Continuing…": "第 {slot} 帧失败，继续处理…",
+  "Frame {value} is not on the holder. The holder has {value1} frames.": "画面 {value} 不在片夹上。片夹有 {value1} 个画面。",
   "Frame {value} is past the end of the loaded film (the scanner stopped at frame {value1})": "画面 {value} 超出已装入胶片的末端（扫描仪停在画面 {value1}）",
   "Frame {value} requested but the device has no frame-selection option": "已请求画面 {value}，但设备没有选帧选项",
   "Frame {value} was not detected on this strip ({value1} found)": "此条带上未检测到画面 {value}（找到 {value1}）",

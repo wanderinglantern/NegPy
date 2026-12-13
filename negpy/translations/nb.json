@@ -1242,6 +1242,7 @@
   "Frame {frame} clipped on {share:.0%} of the picture. Lower the exposure, then click Retake.": "Bilde {frame} er klippet på {share:.0%} av bildet. Senk eksponeringen, og klikk så Ta på nytt.",
   "Frame {frame} failed after the film moved on. Move the film back one frame, then click Retake.": "Bilde {frame} mislyktes etter at filmen gikk videre. Flytt filmen tilbake ett bilde, og klikk deretter Ta på nytt.",
   "Frame {slot} failed. Continuing…": "Bilde {slot} mislyktes. Fortsetter…",
+  "Frame {value} is not on the holder. The holder has {value1} frames.": "Bilde {value} er ikke på holderen. Holderen har {value1} bilder.",
   "Frame {value} is past the end of the loaded film (the scanner stopped at frame {value1})": "Bilde {value} ligger etter slutten av den innlagte filmen (skanneren stoppet ved bilde {value1})",
   "Frame {value} requested but the device has no frame-selection option": "Bilde {value} ble bedt om, men enheten har ikke noe valg for bildevalg",
   "Frame {value} was not detected on this strip ({value1} found)": "Bilde {value} ble ikke funnet på denne stripen ({value1} funnet)",

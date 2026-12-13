@@ -1242,6 +1242,7 @@
   "Frame {frame} clipped on {share:.0%} of the picture. Lower the exposure, then click Retake.": "프레임 {frame}의 화면 중 {share:.0%}가 클리핑되었습니다. 노출을 낮춘 다음 재촬영을 클릭하세요.",
   "Frame {frame} failed after the film moved on. Move the film back one frame, then click Retake.": "필름이 넘어간 뒤 프레임 {frame}이(가) 실패했습니다. 필름을 한 프레임 뒤로 돌린 다음 재촬영을 클릭하세요.",
   "Frame {slot} failed. Continuing…": "프레임 {slot} 실패 — 계속…",
+  "Frame {value} is not on the holder. The holder has {value1} frames.": "프레임 {value}이(가) 홀더에 없습니다. 홀더에는 프레임이 {value1}개 있습니다.",
   "Frame {value} is past the end of the loaded film (the scanner stopped at frame {value1})": "프레임 {value}은(는) 넣은 필름의 끝을 지났습니다(스캐너가 프레임 {value1}에서 멈췄습니다)",
   "Frame {value} requested but the device has no frame-selection option": "프레임 {value}을(를) 요청했지만 장치에 프레임 선택 옵션이 없습니다",
   "Frame {value} was not detected on this strip ({value1} found)": "이 스트립에서 프레임 {value}을(를) 감지하지 못했습니다({value1} 찾음)",
