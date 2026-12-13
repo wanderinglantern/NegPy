@@ -340,7 +340,7 @@ def test_refresh_devices_re_enumerates(monkeypatch):
 
 
 def test_eject_returns_false(monkeypatch):
-    _stub_pyusb(monkeypatch)
+    _patch_enum(monkeypatch)
     assert PlustekBackend().eject(_DEVICE_ID) is False
 
 

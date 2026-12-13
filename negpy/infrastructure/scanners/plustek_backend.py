@@ -147,6 +147,13 @@ def _load_holder(scanner: Scanner) -> None:
         raise RuntimeError(str(exc)) from exc
 
 
+def _eject_holder(scanner: Scanner) -> None:
+    try:
+        scanner.eject_holder()
+    except PlustekError as exc:
+        raise RuntimeError(str(exc)) from exc
+
+
 def _to_scanner_device(info: UsbDeviceInfo) -> ScannerDevice:
     model = model_for_device(info.product_id, getattr(info, "bcd_device", 0))
     return ScannerDevice(
@@ -313,8 +320,13 @@ class PlustekSession:
     def eject(self) -> bool:
         if self._closed:
             raise RuntimeError(tr("Scanner session for {value} is closed", value=self.device_id))
-        self.close()
-        return False
+        try:
+            if _is_loader(self._scanner.model):
+                _eject_holder(self._scanner)
+                return True
+            return False
+        finally:
+            self.close()
 
     def close(self) -> None:
         if self._closed:
@@ -410,7 +422,29 @@ class PlustekBackend:
             raise RuntimeError(tr("Unknown or disconnected device: {value}", value=device_id)) from exc
 
     def eject(self, device_id: str) -> bool:
-        del device_id
+        if not self._is_loader_device(device_id):
+            return False
+        session = self._sessions.get(device_id)
+        if session is not None:
+            return session.eject()
+        try:
+            with Scanner.open(device_id, calib_cache=self._calib_cache) as scanner:
+                if not scanner.asic._initialized:
+                    scanner.asic.init()
+                _eject_holder(scanner)
+        except DriverBindingError as exc:
+            raise ScannerUnavailable(str(exc)) from exc
+        return True
+
+    @staticmethod
+    def _is_loader_device(device_id: str) -> bool:
+        try:
+            infos = find_devices(supported_only=True)
+        except DeviceNotFoundError:
+            return False
+        for info in infos:
+            if info.device_id == device_id:
+                return _is_loader(model_for_device(info.product_id, getattr(info, "bcd_device", 0)))
         return False
 
     def _ensure_known_device(self, device_id: str) -> None:

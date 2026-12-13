@@ -19,7 +19,7 @@ from pyopticfilm.usb.device import PID_OPTICFILM_135I, VID_PLUSTEK, UsbDeviceInf
 from pyopticfilm.usb.fake import MockFilmLoaderTransport  # noqa: E402
 from tests.scanners.test_plustek_backend import _BACKEND, _fake_scanner, _params, _patch_enum  # noqa: E402
 import threading  # noqa: E402
-from negpy.infrastructure.scanners.plustek_backend import _loader_area  # noqa: E402
+from negpy.infrastructure.scanners.plustek_backend import PlustekSession, _loader_area  # noqa: E402
 
 
 def _info_135i() -> UsbDeviceInfo:
@@ -202,3 +202,35 @@ def test_locked_135i_writes_no_motor_start(monkeypatch, rig, held):
             _run(backend, frame=1)
     assert rig.transport.starts == []
     assert rig.count("load_holder") == 0
+
+
+def test_loader_backend_eject_runs_the_eject_and_returns_true(monkeypatch, _loader_ready, rig):
+    assert _backend(monkeypatch).eject(_info_135i().device_id) is True
+    assert rig.count("eject_holder") == 1
+    assert rig.count("load_holder") == 0
+    assert rig.scanners[0]._closed
+
+
+def test_locked_135i_eject_returns_false_without_opening(monkeypatch, rig):
+    assert _backend(monkeypatch).eject(_info_135i().device_id) is False
+    assert rig.scanners == []
+    assert rig.count("eject_holder") == 0
+
+
+def test_loader_session_eject_is_terminal_and_true(monkeypatch, _loader_ready, rig):
+    backend = _backend(monkeypatch)
+    session = backend.open_session(_info_135i().device_id)
+    assert session.eject() is True
+    assert rig.count("eject_holder") == 1
+    assert rig.scanners[0]._closed
+    assert backend._sessions == {}
+    with pytest.raises(RuntimeError, match="is closed"):
+        session.eject()
+
+
+def test_flatbed_session_eject_closes_and_returns_false(monkeypatch):
+    scanner = _fake_scanner()
+    session = PlustekSession(_backend(monkeypatch), "dev", scanner)
+    assert session.eject() is False
+    scanner.eject_holder.assert_not_called()
+    scanner.close.assert_called_once()
