@@ -3,22 +3,20 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
 
-
 pytest.importorskip("pyopticfilm")
 
-from negpy.infrastructure.scanners.plustek_backend import PlustekBackend  # noqa: E402
+from negpy.infrastructure.scanners.plustek_backend import PlustekBackend, PlustekSession, _loader_area  # noqa: E402
 from pyopticfilm.device.model_135i import MODEL_135I  # noqa: E402
 from pyopticfilm.scanner import Scanner  # noqa: E402
 from pyopticfilm.usb.device import PID_OPTICFILM_135I, VID_PLUSTEK, UsbDeviceInfo  # noqa: E402
 from pyopticfilm.usb.fake import MockFilmLoaderTransport  # noqa: E402
 from tests.scanners.test_plustek_backend import _BACKEND, _fake_scanner, _params, _patch_enum  # noqa: E402
-import threading  # noqa: E402
-from negpy.infrastructure.scanners.plustek_backend import PlustekSession, _loader_area  # noqa: E402
 
 
 def _info_135i() -> UsbDeviceInfo:
@@ -318,7 +316,7 @@ def test_holder_absent_is_refused_without_a_move(monkeypatch, _loader_ready, rig
 
 def test_holder_inward_is_refused_with_the_eject_hint(monkeypatch, _loader_ready, rig):
     rig.transport.at_home = False
-    with pytest.raises(RuntimeError, match="Click Eject"):
+    with pytest.raises(RuntimeError, match="Click Eject Now"):
         _run(_backend(monkeypatch), frame=1)
     assert rig.transport.starts == []
     assert rig.count("load_holder") == 0

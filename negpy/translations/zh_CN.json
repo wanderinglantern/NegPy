@@ -3049,7 +3049,7 @@
   "The film did not move: {error}. Move it with the dock's buttons.": "胶片未移动：{error}。请用 Dock 上的按钮移动胶片。",
   "The film format, when the list does not have it": "胶片画幅，用于列表中没有的画幅",
   "The film format, when the list does not have it.": "胶片画幅，用于列表中没有的画幅。",
-  "The film holder is not at the start position. Click Eject, insert the holder again, then scan.": "片夹不在起始位置。请点击“退片”，重新插入片夹，然后扫描。",
+  "The film holder is not at the start position. Click Eject Now, insert the holder again, then scan.": "片夹不在起始位置。请点击“立即弹出”，重新插入片夹，然后扫描。",
   "The film is out. Insert the next strip.": "胶片已退出。请插入下一条胶片。",
   "The film size this stock comes in": "此胶片提供的画幅",
   "The film stock this preset writes onto a frame": "此预设写入画面的胶片",

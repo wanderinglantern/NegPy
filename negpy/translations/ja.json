@@ -3049,7 +3049,7 @@
   "The film did not move: {error}. Move it with the dock's buttons.": "フィルムが送られませんでした: {error}。Dock のボタンで動かしてください。",
   "The film format, when the list does not have it": "一覧にないときのフィルムフォーマット",
   "The film format, when the list does not have it.": "一覧にないときのフィルムフォーマット。",
-  "The film holder is not at the start position. Click Eject, insert the holder again, then scan.": "フィルムホルダーが開始位置にありません。「イジェクト」をクリックし、ホルダーを挿入し直してからスキャンしてください。",
+  "The film holder is not at the start position. Click Eject Now, insert the holder again, then scan.": "フィルムホルダーが開始位置にありません。「今すぐ取り出す」をクリックし、ホルダーを挿入し直してからスキャンしてください。",
   "The film is out. Insert the next strip.": "フィルムが排出されました。次のストリップを挿入してください。",
   "The film size this stock comes in": "この銘柄のフィルムサイズ",
   "The film stock this preset writes onto a frame": "このプリセットがフレームに書き込むフィルム銘柄",

@@ -26,6 +26,7 @@ from negpy.infrastructure.scanners.params import (
     MultiExposureMode,
     ScanMode,
     ScanParams,
+    cap_window_extent,
     clamp_frame_offset_mm,
 )
 from pyopticfilm.device.select import model_for_device, model_is_scan_ready
@@ -96,9 +97,7 @@ def _loader_area(
     offset = clamp_frame_offset_mm(offset_mm, pitch_mm) / pitch_mm
     if window is None and offset == 0.0:
         return None
-    x1, y1, x2, y2 = window if window is not None else (0.0, 0.0, 1.0, 1.0)
-    y2 = min(y2, 1.0 - offset)
-    y1 = min(y1, y2)
+    x1, y1, x2, y2 = cap_window_extent(window, 1.0 - offset)
     return (x1, offset + y1, x2, offset + y2)
 
 
@@ -132,13 +131,14 @@ def _bring_up(scanner: Scanner) -> None:
 
 
 def _load_holder(scanner: Scanner) -> None:
-    """Pull an inserted holder in. A holder already loaded stays; a holder not at the start position needs an eject."""
-    if scanner.holder_loaded():
-        return
+    """Pull an inserted holder in; every open loads, since the driver forgets a load at init.
+
+    A holder not at the start position needs an eject first.
+    """
     if not scanner.holder_present():
         raise RuntimeError(tr("No film holder is in the loader. Insert a holder, then scan again."))
     if not scanner.asic.is_at_home():
-        raise RuntimeError(tr("The film holder is not at the start position. Click Eject, insert the holder again, then scan."))
+        raise RuntimeError(tr("The film holder is not at the start position. Click Eject Now, insert the holder again, then scan."))
     try:
         scanner.load_holder()
     except UsbError:

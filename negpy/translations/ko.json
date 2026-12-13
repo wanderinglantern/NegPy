@@ -3049,7 +3049,7 @@
   "The film did not move: {error}. Move it with the dock's buttons.": "필름이 이송되지 않았습니다: {error}. Dock의 버튼으로 움직이세요.",
   "The film format, when the list does not have it": "목록에 없을 때의 필름 규격",
   "The film format, when the list does not have it.": "목록에 없을 때의 필름 규격입니다.",
-  "The film holder is not at the start position. Click Eject, insert the holder again, then scan.": "필름 홀더가 시작 위치에 있지 않습니다. 꺼내기를 클릭하고 홀더를 다시 넣은 다음 스캔하십시오.",
+  "The film holder is not at the start position. Click Eject Now, insert the holder again, then scan.": "필름 홀더가 시작 위치에 있지 않습니다. 지금 꺼내기를 클릭하고 홀더를 다시 넣은 다음 스캔하십시오.",
   "The film is out. Insert the next strip.": "필름이 나왔습니다. 다음 스트립을 넣으세요.",
   "The film size this stock comes in": "이 필름 제품의 크기",
   "The film stock this preset writes onto a frame": "이 사전 설정이 프레임에 기록하는 필름 제품",
