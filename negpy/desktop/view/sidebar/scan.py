@@ -923,9 +923,9 @@ class ScanSidebar(QWidget):
         if is_strip:
             self._sync_frame_spec()
 
-        # Scan window: crop UI for every backend but pyOpticfilm, which uses Prescan instead;
-        # both wrote the same scan_window setting.
-        use_window = self._current_backend_id() != "plustek"
+        # Scan window: crop UI for every device but a pyOpticfilm single-holder one, which uses Prescan;
+        # both write the same scan_window setting.
+        use_window = self._current_backend_id() != "plustek" or is_strip
         self.scan_window_widget.setVisible(use_window)
         self.scan_window_status.setVisible(use_window)
         if use_window:
