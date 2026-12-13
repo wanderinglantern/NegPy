@@ -50,6 +50,7 @@ def _caps_for(model: Any) -> ScannerCapabilities:
     # (7600i v1, 7600i v2, 8200i) report scan_ready but raise on, or ignore, those paths. A locked
     # GL128 leaf (135i) offers none of them.
     gl128 = is_gl128_opticfilm(model) and model_is_scan_ready(model)
+    loader = _is_loader(model)
     multi_exposure = bool(getattr(model, "scan_ready", False) and getattr(model, "exposure_long", None))
     return ScannerCapabilities(
         ir_channel=model.supports_infrared,
@@ -57,25 +58,34 @@ def _caps_for(model: Any) -> ScannerCapabilities:
         dpi_fixed=True,
         supported_depths=model.bpp_color,
         sources=(ScanMode.TRANSPARENCY,),
-        max_area_mm=model.max_area_mm,
+        max_area_mm=model.frame_slot_mm() if loader else model.max_area_mm,
         auto_exposure=False,
         autofocus=False,
-        prescan=gl128,
-        prescan_dpi=PRESCAN_DPI if gl128 else 0,
-        prescan_mirror_x=bool(getattr(model, "mirror_x", False)) if gl128 else False,
-        prescan_default_crop=default_frame_crop_norm(model) if gl128 else None,
+        prescan=gl128 and not loader,
+        prescan_dpi=PRESCAN_DPI if gl128 and not loader else 0,
+        prescan_mirror_x=bool(getattr(model, "mirror_x", False)) if gl128 and not loader else False,
+        prescan_default_crop=default_frame_crop_norm(model) if gl128 and not loader else None,
         multi_exposure=multi_exposure,
         multi_exposure_fixed=_supports_fixed_me(model) if multi_exposure else False,
         # Multi-Pass needs no long-exposure register; it is GL128-only in pyopticfilm.
         max_n_passes=MAX_N_PASSES if gl128 else MIN_N_PASSES,
         multi_exposure_dpi=tuple(getattr(model, "multi_exposure_resolutions_dpi", ())) if multi_exposure else (),
         multi_pass_dpi=tuple(getattr(model, "multi_pass_resolutions_dpi", ())) if gl128 else (),
-        adapter_frame_capacity=None,
-        adapter_frame_control=False,
-        can_eject=False,
-        frame_pitch_mm=0.0,
+        adapter_frame_capacity=_loader_frame_capacity(model) if loader else None,
+        adapter_frame_control=loader,
+        can_eject=loader,
+        frame_pitch_mm=model.frame_slot_mm()[1] if loader else 0.0,
         exposure_time_us=None,
     )
+
+
+def _is_loader(model: Any) -> bool:
+    """A film-loader model (135i) is a feeder only once the driver marks it scan-ready."""
+    return bool(getattr(model, "film_loader", False)) and model_is_scan_ready(model)
+
+
+def _loader_frame_capacity(model: Any) -> int:
+    return (model.loader_travel_steps() - model.frame_feed_steps(0)) // model.frame_slot_steps()
 
 
 def _supports_fixed_me(model: Any) -> bool:

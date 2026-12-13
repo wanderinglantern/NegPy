@@ -258,6 +258,10 @@ def test_135i_is_listed_without_gl128_session_features(monkeypatch):
     assert caps.max_n_passes == 1
     assert caps.multi_pass_dpi == ()
     assert caps.multi_exposure is False
+    assert caps.adapter_frame_capacity is None
+    assert caps.adapter_frame_control is False
+    assert caps.can_eject is False
+    assert caps.frame_pitch_mm == 0.0
 
 
 @pytest.mark.parametrize("held", [False, True])
