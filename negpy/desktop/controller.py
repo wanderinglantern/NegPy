@@ -833,6 +833,7 @@ class AppController(QObject):
         # [decode seconds, render seconds, frames] of the running refresh.
         self._thumbnail_render_timing = [0.0, 0.0, 0]
         self.flush_export_settings: Optional[Callable[[], None]] = None
+        self.flush_metadata_settings: Optional[Callable[[], None]] = None
         # A rotate/flip on a frame with no cached thumbnail yet (generate_missing_thumbnails
         # is still decoding it) has nothing to turn; the pending turn recorded here is applied
         # to that decode's own result instead, once it lands — the disk cache it writes is
@@ -9572,10 +9573,10 @@ class AppController(QObject):
         self.request_export()
 
     def _flush_export_ui(self) -> None:
-        """Push pending Export-panel edits into state before any export path reads config."""
-        flush = self.flush_export_settings
-        if flush is not None:
-            flush()
+        """Push pending Export-panel and typed Metadata edits into state before any export path reads config."""
+        for flush in (self.flush_export_settings, self.flush_metadata_settings):
+            if flush is not None:
+                flush()
 
     def request_linear_output_export(self, files: list[dict] | None = None) -> None:
         """Export decoded linear buffers as untagged 16-bit TIFFs to the export folder."""

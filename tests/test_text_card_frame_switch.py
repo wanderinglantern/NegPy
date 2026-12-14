@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import sys
 
+from dataclasses import replace
 from unittest.mock import MagicMock
 
 import pytest
@@ -130,3 +131,30 @@ def test_typed_text_survives_undo_then_redo_after_reentry(rig):
 
     assert session.state.config.metadata.photo_title == "Harbor at dawn"
     assert repo.load_file_settings("h1").metadata.photo_title == "Harbor at dawn"
+
+
+def test_text_typed_just_before_an_export_is_in_the_config_it_reads(rig):
+    from negpy.desktop.controller import AppController
+
+    session, _repo, sidebar = rig
+    controller = sidebar.controller
+    controller.flush_export_settings = None
+    _type_text(sidebar)
+
+    AppController._flush_export_ui(controller)
+
+    assert session.state.config.metadata.photo_title == "Harbor at dawn"
+    assert not sidebar.update_timer.isActive()
+
+
+def test_a_card_reset_just_after_typing_is_not_undone_by_the_timer(rig):
+    session, _repo, sidebar = rig
+    session.update_config(replace(session.state.config, metadata=replace(session.state.config.metadata, photo_title="Old")), persist=True)
+    sidebar.sync_ui()
+    _type_text(sidebar)
+
+    sidebar.text_section.reset_requested.emit()
+    sidebar.update_timer.timeout.emit()
+
+    assert session.state.config.metadata.photo_title == ""
+    assert sidebar.title_edit.text() == ""

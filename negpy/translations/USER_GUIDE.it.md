@@ -638,7 +638,7 @@ Fai clic destro su una metà per **Regola la divisione per questo fotogramma…*
 
 I dettagli su come hai scattato e sviluppato l'immagine: fotocamera, obiettivo, pellicola e processo. NegPy li scrive in ogni esportazione, così le app di fotografia come Lightroom mostrano la tua attrezzatura analogica, non il tuo scanner.
 
-**Anteprima dei metadati** è in alto. Sotto, **Scatto** contiene Attrezzatura analogica, Ripresa ed Esposizione, e **Processo** contiene Processo e Scansione. Le due schede a icona sono **Preimpostazioni** e **La mia attrezzatura**. Questi riquadri si applicano inizialmente all'intero rullino ([§1](#fotogramma-o-rullino)); il numero di fotogramma è sempre per fotogramma.
+**Anteprima dei metadati** è in alto. Sotto, **Scatto** contiene Testo, Attrezzatura analogica, Ripresa ed Esposizione, e **Processo** contiene Processo e Scansione. Le due schede a icona sono **Preimpostazioni** e **La mia attrezzatura**. Questi riquadri si applicano inizialmente all'intero rullino ([§1](#fotogramma-o-rullino)); il numero di fotogramma e la scheda Testo sono sempre per fotogramma.
 
 <!-- panel:metadata_text src:9484d398 -->
 ### Testo

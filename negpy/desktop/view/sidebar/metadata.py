@@ -467,6 +467,7 @@ class MetadataSidebar(BaseSidebar):
         self._reset_fields(ROLL_DEFAULT_FIELDS[card_key][1])
 
     def _reset_fields(self, fields) -> None:
+        self.commit_pending()
         default = MetadataConfig()
         before = self.state.config
         self.update_config_section(
@@ -603,6 +604,7 @@ class MetadataSidebar(BaseSidebar):
 
     def _connect_signals(self) -> None:
         self.controller.session.frame_previews_ending.connect(self.commit_pending)
+        self.controller.flush_metadata_settings = self.commit_pending
         self.protect_btn.toggled.connect(self._on_protect_toggled)
         self.description_fields_btn.clicked.connect(self._open_description_fields)
         self.gear_clear_btn.clicked.connect(self._on_gear_clear)
