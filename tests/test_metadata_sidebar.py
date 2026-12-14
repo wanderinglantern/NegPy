@@ -152,12 +152,12 @@ class TestTextCard:
         assert sidebar.tab_headers["shot"].modified_count == 3
 
     def test_text_card_has_no_roll_scope(self, sidebar: MetadataSidebar) -> None:
+        assert all(section is not sidebar.text_section for _key, section in sidebar._scope_sections())
+        assert not any(set(fields) & set(PHOTO_TEXT_FIELDS) for _section, fields in ROLL_DEFAULT_FIELDS.values())
+
         _set_metadata(sidebar, photo_title="Harbor")
         sidebar.sync_ui()
-
-        assert all(section is not sidebar.text_section for _key, section in sidebar._scope_sections())
         assert sidebar.text_section.frame_btn is None
-        assert not any(set(fields) & set(PHOTO_TEXT_FIELDS) for _section, fields in ROLL_DEFAULT_FIELDS.values())
 
     def test_text_card_reset_clears_the_three_fields(self, sidebar: MetadataSidebar) -> None:
         _set_metadata(sidebar, photo_title="Harbor", photo_caption="Dawn", photo_tags=("harbor",), developer="D-76")
