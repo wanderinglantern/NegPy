@@ -640,6 +640,17 @@ I dettagli su come hai scattato e sviluppato l'immagine: fotocamera, obiettivo, 
 
 **Anteprima dei metadati** è in alto. Sotto, **Scatto** contiene Attrezzatura analogica, Ripresa ed Esposizione, e **Processo** contiene Processo e Scansione. Le due schede a icona sono **Preimpostazioni** e **La mia attrezzatura**. Questi riquadri si applicano inizialmente all'intero rullino ([§1](#fotogramma-o-rullino)); il numero di fotogramma è sempre per fotogramma.
 
+<!-- panel:metadata_text src:9484d398 -->
+### Testo
+
+Parole su una sola immagine. NegPy le scrive in ogni esportazione, così le app e i siti di foto le mostrano.
+
+*   **Titolo**: un nome breve per l'immagine.
+*   **Didascalia**: una descrizione più lunga. Può avere più righe.
+*   **Tag**: parole chiave, separate da una virgola. Un'esportazione le elenca dopo le parole chiave della pellicola.
+
+Il testo appartiene a un solo fotogramma e non segue il rullino. Reimpostare il fotogramma lo mantiene. Reimpostare la scheda Scatto lo cancella.
+
 <!-- panel:metadata_gear src:208e1498 -->
 ### Attrezzatura analogica
 

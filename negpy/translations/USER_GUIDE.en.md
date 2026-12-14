@@ -639,7 +639,18 @@ Right-click a half for **Adjust Split for This Frame…** and **Reset Split to R
 
 Details about how you took and developed the picture: camera, lens, film and process. NegPy writes them into every export, so photo apps such as Lightroom show your film gear, not your scanner.
 
-**Metadata Preview** is at the top. Under it, **Shot** holds Analog Gear, Capture and Exposure, and **Process** holds Process and Scanning. The two icon tabs are **Presets** and **My Gear**. These cards apply to the whole roll at first ([§1](#frame-or-roll)); the frame number is always per frame.
+**Metadata Preview** is at the top. Under it, **Shot** holds Text, Analog Gear, Capture and Exposure, and **Process** holds Process and Scanning. The two icon tabs are **Presets** and **My Gear**. These cards apply to the whole roll at first ([§1](#frame-or-roll)); the frame number and the Text card are always per frame.
+
+<!-- panel:metadata_text -->
+### Text
+
+Words about one picture. NegPy writes them into every export, so photo apps and photo sites show them.
+
+*   **Title**: a short name for the picture.
+*   **Caption**: a longer description. It can have several lines.
+*   **Tags**: keywords, with a comma between them. An export lists them after the film keywords.
+
+Text belongs to one frame and does not follow the roll. A reset of the frame keeps it. A reset of the Shot tab clears it.
 
 <!-- panel:metadata_gear -->
 ### Analog Gear

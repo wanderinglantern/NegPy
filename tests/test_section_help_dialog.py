@@ -45,6 +45,7 @@ GUIDED_KEYS = (
     "export_alongside",
     "contact_sheet",
     "soft_proof",
+    "metadata_text",
     "metadata_gear",
     "metadata_capture",
     "metadata_process",

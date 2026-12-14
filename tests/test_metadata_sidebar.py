@@ -13,6 +13,8 @@ from unittest.mock import patch
 
 import piexif
 import pytest
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QTextCursor
 from PyQt6.QtWidgets import QWIDGETSIZE_MAX, QApplication, QLabel
 
 from conftest import FakeController
@@ -21,7 +23,9 @@ from negpy.desktop.view.sidebar.metadata import MetadataSidebar
 from negpy.desktop.view.widgets.collapsible import CollapsibleSection
 from negpy.desktop.view.widgets.gear_library_panel import GearLibraryPanel
 from negpy.features.metadata.gear_models import Camera, FilmStock, GearLibrary
+from negpy.features.metadata.text_fields import PHOTO_TEXT_FIELDS
 from negpy.kernel.system.config import APP_CONFIG
+from negpy.services.assets.rolls import ROLL_DEFAULT_FIELDS
 
 if not QApplication.instance():
     _app = QApplication(sys.argv)
@@ -123,6 +127,97 @@ class TestGearCombos:
 
         assert gear_sidebar.camera_combo.selected_id() == "cam-mine"
         assert gear_sidebar.state.config.metadata.camera_id == "cam-mine"
+
+
+class TestTextCard:
+    def test_text_card_commits_title_caption_and_tags(self, sidebar: MetadataSidebar) -> None:
+        sidebar.title_edit.setText("Harbor at dawn")
+        sidebar.caption_edit.setPlainText("First light.\nBoats at rest.")
+        sidebar.tags_edit.setText("harbor, boats")
+        sidebar._persist_all_metadata_settings()
+
+        meta = sidebar.state.config.metadata
+        assert meta.photo_title == "Harbor at dawn"
+        assert meta.photo_caption == "First light.\nBoats at rest."
+        assert meta.photo_tags == ("harbor", "boats")
+
+    def test_text_card_shows_the_open_frames_text(self, sidebar: MetadataSidebar) -> None:
+        _set_metadata(sidebar, photo_title="Harbor", photo_caption="Line one\nLine two", photo_tags=("harbor", "boats"))
+        sidebar.sync_ui()
+
+        assert sidebar.title_edit.text() == "Harbor"
+        assert sidebar.caption_edit.toPlainText() == "Line one\nLine two"
+        assert sidebar.tags_edit.text() == "harbor, boats"
+        assert sidebar.text_section.modified_count == 3
+        assert sidebar.tab_headers["shot"].modified_count == 3
+
+    def test_text_card_has_no_roll_scope(self, sidebar: MetadataSidebar) -> None:
+        _set_metadata(sidebar, photo_title="Harbor")
+        sidebar.sync_ui()
+
+        assert all(section is not sidebar.text_section for _key, section in sidebar._scope_sections())
+        assert sidebar.text_section.frame_btn is None
+        assert not any(set(fields) & set(PHOTO_TEXT_FIELDS) for _section, fields in ROLL_DEFAULT_FIELDS.values())
+
+    def test_text_card_reset_clears_the_three_fields(self, sidebar: MetadataSidebar) -> None:
+        _set_metadata(sidebar, photo_title="Harbor", photo_caption="Dawn", photo_tags=("harbor",), developer="D-76")
+        sidebar.sync_ui()
+
+        sidebar.text_section.reset_requested.emit()
+
+        meta = sidebar.state.config.metadata
+        assert (meta.photo_title, meta.photo_caption, meta.photo_tags) == ("", "", ())
+        assert meta.developer == "D-76"
+        assert (sidebar.title_edit.text(), sidebar.caption_edit.toPlainText(), sidebar.tags_edit.text()) == ("", "", "")
+        assert sidebar.text_section.modified_count == 0
+
+    def test_protect_disables_the_text_card(self, sidebar: MetadataSidebar) -> None:
+        sidebar._set_metadata_controls_enabled(False)
+        assert not sidebar.text_section.isEnabled()
+
+        sidebar._set_metadata_controls_enabled(True)
+        assert sidebar.text_section.isEnabled()
+
+    def test_preview_shows_text_before_commit(self, sidebar: MetadataSidebar) -> None:
+        sidebar.title_edit.setText("Harbor at dawn")
+        sidebar.caption_edit.setPlainText("First light")
+        sidebar.tags_edit.setText("harbor, boats")
+
+        preview = sidebar._preview_metadata_config()
+        assert preview.photo_title == "Harbor at dawn"
+        assert preview.photo_caption == "First light"
+        assert preview.photo_tags == ("harbor", "boats")
+        assert sidebar.state.config.metadata.photo_title == ""
+
+    def test_tags_entry_round_trips_a_tag_with_a_comma(self, sidebar: MetadataSidebar) -> None:
+        _set_metadata(sidebar, photo_tags=("one, two", "three"))
+        sidebar.sync_ui()
+        assert sidebar.tags_edit.text() == '"one, two", three'
+        sidebar._mark_dirty()
+        sidebar._persist_all_metadata_settings()
+
+        assert sidebar.state.config.metadata.photo_tags == ("one, two", "three")
+
+    def test_a_sync_keeps_the_text_being_typed(self, sidebar: MetadataSidebar) -> None:
+        sidebar.caption_edit.setPlainText("Line one\n")
+        sidebar.caption_edit.moveCursor(QTextCursor.MoveOperation.End)
+        sidebar.tags_edit.setText("harbor, ")
+        sidebar._persist_all_metadata_settings()
+
+        sidebar.sync_ui()
+
+        assert sidebar.caption_edit.toPlainText() == "Line one\n"
+        assert sidebar.caption_edit.textCursor().position() == len("Line one\n")
+        assert sidebar.tags_edit.text() == "harbor, "
+
+    def test_preview_value_with_markup_keeps_its_literal_text(self, sidebar: MetadataSidebar) -> None:
+        sidebar.caption_edit.setPlainText("<b>A & B</b>")
+        sidebar._update_preview()
+
+        rows = [sidebar.preview_rows.itemAt(i).widget() for i in range(sidebar.preview_rows.count())]
+        values = [label for row in rows for label in row.findChildren(QLabel) if label.text() == "<b>A & B</b>"]
+        assert len(values) == 1
+        assert values[0].textFormat() == Qt.TextFormat.PlainText
 
 
 class TestCaptureDate:

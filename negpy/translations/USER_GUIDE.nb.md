@@ -434,6 +434,17 @@ For et kamera med smalbåndslys som tar tre bilder av hvert bilde: rødt, grønt
 
 Høyreklikk en halvdel for **Juster delingen for dette bildet…** og **Tilbakestill delingen til rullens standard**. Når du slår av halvformat, blir redigerte halvdeler stående side om side som et **diptyk**; slå det på igjen for å redigere dem.
 
+<!-- panel:metadata_text src:9484d398 -->
+### Tekst
+
+Ord om ett bilde. NegPy skriver dem inn i hver eksport, så fotoapper og fotonettsteder viser dem.
+
+*   **Tittel**: et kort navn på bildet.
+*   **Bildetekst**: en lengre beskrivelse. Den kan ha flere linjer.
+*   **Emneord**: nøkkelord, med komma mellom dem. En eksport lister dem etter filmens nøkkelord.
+
+Teksten hører til ett bilde og følger ikke rullen. En tilbakestilling av bildet beholder den. En tilbakestilling av Opptak-fanen tømmer den.
+
 <!-- panel:metadata_gear src:208e1498 -->
 ### Analogt utstyr
 

@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -78,6 +79,14 @@ from negpy.features.metadata.models import (
     format_value,
 )
 from negpy.features.metadata.payload import build_metadata_payload
+from negpy.features.metadata.text_fields import (
+    PHOTO_TEXT_FIELDS,
+    PHOTO_TITLE_MAX,
+    format_tags,
+    normalize_caption,
+    normalize_title,
+    parse_tags,
+)
 from negpy.services.assets.gear import GearProfiles
 from negpy.services.assets.gear_match import folder_name_for_active_context, match_gear_for_folder
 from negpy.services.assets.presets import MetadataPresets
@@ -94,6 +103,8 @@ _PREVIEW_HEIGHT = 240
 _TABS_MIN_HEIGHT = 160
 _SEQUENCE_TOOLTIP = tr("Assign sequential capture frame numbers to the selected frames or the whole roll")
 
+_CAPTION_LINES = 4
+
 _CLEAR_TOOLTIPS = {
     "gear_clear_btn": (tr("Clear the camera, lens and film stock selections"), "metadata_clear_gear"),
     "process_clear_btn": (
@@ -102,6 +113,17 @@ _CLEAR_TOOLTIPS = {
     ),
     "scan_clear_btn": (tr("Clear the saved scan setup and its scanning note"), "metadata_clear_scanning"),
 }
+
+
+def _fit_lines(edit: QTextEdit, lines: int) -> None:
+    """Fixes the box at *lines* lines of its own font; the stylesheet's border and padding are its frame."""
+    edit.ensurePolished()
+    margin = edit.document().documentMargin() + edit.frameWidth()
+    edit.setFixedHeight(round(lines * edit.fontMetrics().lineSpacing() + 2 * margin))
+
+
+def _edited_count(conf: MetadataConfig, default: MetadataConfig, fields) -> int:
+    return sum(getattr(conf, f) != getattr(default, f) for f in fields)
 
 
 class MetadataSidebar(BaseSidebar):
@@ -126,6 +148,27 @@ class MetadataSidebar(BaseSidebar):
         self._dirty = False
         self._exif_locked = {"exposure": True}
         self._description_fields: tuple[str, ...] = conf.description_fields or DEFAULT_DESCRIPTION_FIELDS
+
+        text_body, text = self._card_body()
+        self.title_edit = QLineEdit()
+        self.title_edit.setMaxLength(PHOTO_TITLE_MAX)
+        self.title_edit.setPlaceholderText(tr("e.g. Harbor at dawn"))
+        self.title_edit.setToolTip(tr("The title of the picture, written into exported files."))
+        text.addLayout(field_row(tr("Title"), self.title_edit))
+
+        self.caption_edit = QTextEdit()
+        self.caption_edit.setAcceptRichText(False)
+        self.caption_edit.setTabChangesFocus(True)
+        self.caption_edit.setToolTip(tr("A description of the picture, written into exported files."))
+        _fit_lines(self.caption_edit, _CAPTION_LINES)
+        text.addLayout(field_row(tr("Caption"), self.caption_edit))
+
+        self.tags_edit = QLineEdit()
+        self.tags_edit.setPlaceholderText(tr("e.g. harbor, boats"))
+        self.tags_edit.setToolTip(tr("Keywords for the picture, with a comma between them."))
+        text.addLayout(field_row(tr("Tags"), self.tags_edit))
+        self._show_photo_text(conf)
+        self.text_section = self._card(tr("Text"), "text", text_body, "fa5s.font")
 
         gear_body, gear = self._card_body()
         gear.addWidget(hint_label(tr("Searches the gear that you declared as your own. Pick Other… for the full catalog.")))
@@ -320,7 +363,7 @@ class MetadataSidebar(BaseSidebar):
 
         self.tab_headers: dict[str, TabHeader] = {}
         self._tab_sections = {
-            "shot": (self.gear_section, self.capture_section, self.exposure_section),
+            "shot": (self.text_section, self.gear_section, self.capture_section, self.exposure_section),
             "process": (self.process_section, self.scanning_section),
         }
         pages = []
@@ -421,7 +464,9 @@ class MetadataSidebar(BaseSidebar):
     def _reset_card(self, card_key: str) -> None:
         """Clears just this card's fields, then lets the roll fill them again on the cards
         still following it -- the same scoped reset every Roll-tab card has."""
-        _section, fields = ROLL_DEFAULT_FIELDS[card_key]
+        self._reset_fields(ROLL_DEFAULT_FIELDS[card_key][1])
+
+    def _reset_fields(self, fields) -> None:
         default = MetadataConfig()
         before = self.state.config
         self.update_config_section(
@@ -447,7 +492,7 @@ class MetadataSidebar(BaseSidebar):
         revertible = self.controller.roll_revert_cards([key for key, _ in self._scope_sections()])
         for card_key, section in self._scope_sections():
             _sec, fields = ROLL_DEFAULT_FIELDS[card_key]
-            section.set_modified(sum(getattr(conf, f) != getattr(default, f) for f in fields))
+            section.set_modified(_edited_count(conf, default, fields))
             locked = card_key in locked_cards
             label = AppController._ROLL_CARD_LABELS[card_key]
             section.set_scope_buttons(
@@ -464,6 +509,7 @@ class MetadataSidebar(BaseSidebar):
             section.set_roll_revert(card_key in revertible)
             if locked:
                 overridden.append(label)
+        self.text_section.set_modified(_edited_count(conf, default, PHOTO_TEXT_FIELDS))
 
         for header in self.tab_headers.values():
             header.refresh()
@@ -518,6 +564,7 @@ class MetadataSidebar(BaseSidebar):
     def _set_metadata_controls_enabled(self, enabled: bool) -> None:
         for _key, section in self._scope_sections():
             section.setEnabled(enabled)
+        self.text_section.setEnabled(enabled)
         self.description_fields_btn.setEnabled(enabled)
         if self._gear_panel is not None:
             self._gear_panel.presets.set_apply_allowed(enabled)
@@ -584,6 +631,11 @@ class MetadataSidebar(BaseSidebar):
         self.capture_roll_edit.textChanged.connect(self._mark_dirty)
         self.capture_frame_edit.textChanged.connect(self._mark_dirty)
         self.exposure_edit.textChanged.connect(self._mark_dirty)
+
+        self.title_edit.textChanged.connect(self._mark_dirty)
+        self.caption_edit.textChanged.connect(self._mark_dirty)
+        self.tags_edit.textChanged.connect(self._mark_dirty)
+        self.text_section.reset_requested.connect(lambda: self._reset_fields(PHOTO_TEXT_FIELDS))
 
         self.controller.session.file_selected.connect(self._on_file_selected)
 
@@ -999,9 +1051,27 @@ class MetadataSidebar(BaseSidebar):
             capture_roll=self.capture_roll_edit.text().strip(),
             capture_frame=capture_frame,
             exposure_override=exposure_override,
+            **self._typed_photo_text(),
         )
         self.controller.sync_metadata_card_locks(before)
         self._sync_scope_buttons()
+
+    def _typed_photo_text(self) -> dict:
+        return {
+            "photo_title": self.title_edit.text(),
+            "photo_caption": self.caption_edit.toPlainText(),
+            "photo_tags": parse_tags(self.tags_edit.text()),
+        }
+
+    def _show_photo_text(self, conf: MetadataConfig) -> None:
+        """A box whose text already reads as the stored value keeps it, so a sync while the
+        user types moves no cursor and drops no trailing comma or line break."""
+        if normalize_title(self.title_edit.text()) != conf.photo_title:
+            self.title_edit.setText(conf.photo_title)
+        if normalize_caption(self.caption_edit.toPlainText()) != conf.photo_caption:
+            self.caption_edit.setPlainText(conf.photo_caption)
+        if parse_tags(self.tags_edit.text()) != conf.photo_tags:
+            self.tags_edit.setText(format_tags(conf.photo_tags))
 
     def sync_ui(self) -> None:
         # Before the dirty guard: a card's scope can change while an edit is uncommitted.
@@ -1035,6 +1105,7 @@ class MetadataSidebar(BaseSidebar):
             self.capture_roll_edit.setText(conf.capture_roll)
             self.capture_frame_edit.setText("" if conf.capture_frame is None else str(conf.capture_frame))
             self._description_fields = conf.description_fields or DEFAULT_DESCRIPTION_FIELDS
+            self._show_photo_text(conf)
 
             if conf.exposure_override:
                 self._set_exif_text_quiet("exposure", conf.exposure_override)
@@ -1123,6 +1194,7 @@ class MetadataSidebar(BaseSidebar):
             scanning=self.scanning_edit.text().strip(),
             exposure_override=exposure_override,
             description_fields=self._description_fields,
+            **self._typed_photo_text(),
         )
 
     def _update_preview(self) -> None:
@@ -1158,6 +1230,7 @@ class MetadataSidebar(BaseSidebar):
                 lbl.ensurePolished()
                 labels.append(lbl)
                 val = QLabel(value)
+                val.setTextFormat(Qt.TextFormat.PlainText)
                 val.setWordWrap(True)
                 val.setStyleSheet(f"color: {THEME.text_primary}; {mono}")
                 row_layout.addWidget(lbl)

@@ -434,6 +434,17 @@ Für eine Kamera mit Schmalbandlicht, die von jedem Bild drei Aufnahmen macht: R
 
 Klicke mit der rechten Maustaste auf eine Hälfte für **Teilung für dieses Bild anpassen…** und **Teilung auf Rollenstandard zurücksetzen**. Wenn du Halbformat ausschaltest, bleiben bearbeitete Hälften als **Diptychon** nebeneinander. Schalte es wieder ein, um sie zu bearbeiten.
 
+<!-- panel:metadata_text src:9484d398 -->
+### Text
+
+Worte zu einem Bild. NegPy schreibt sie in jeden Export, damit Foto-Apps und Foto-Websites sie zeigen.
+
+*   **Titel**: ein kurzer Name für das Bild.
+*   **Bildunterschrift**: eine längere Beschreibung. Sie kann mehrere Zeilen haben.
+*   **Schlagwörter**: Stichwörter, durch Kommas getrennt. Ein Export führt sie nach den Film-Schlagwörtern auf.
+
+Text gehört zu einem Bild und folgt nicht der Rolle. Das Zurücksetzen des Bildes behält ihn. Das Zurücksetzen des Reiters Aufnahme leert ihn.
+
 <!-- panel:metadata_gear src:208e1498 -->
 ### Analoge Ausrüstung
 

@@ -10,6 +10,7 @@ DESKTOP = ROOT / "negpy" / "desktop" / "view"
 
 # Keys built with an f-string (metadata cards), and the help buttons of the strip-preview and Contact Sheet dialogs and the Roll row.
 DYNAMIC_KEYS = {
+    "metadata_text",
     "metadata_gear",
     "metadata_capture",
     "metadata_process",
