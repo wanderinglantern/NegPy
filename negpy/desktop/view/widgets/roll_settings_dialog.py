@@ -49,6 +49,7 @@ from negpy.features.metadata.capture import (
 )
 from negpy.features.metadata.gear_logic import metadata_from_gear, metadata_from_process, metadata_from_scan_setup
 from negpy.features.metadata.gear_models import GearLibrary
+from negpy.features.metadata.text_fields import parse_tags
 from negpy.features.metadata.models import FORMAT_OPTIONS, MetadataConfig, PUSH_PULL_LABELS, PUSH_PULL_VALUES, format_label, format_value
 from negpy.services.assets.presets import MetadataPresets
 
@@ -113,6 +114,7 @@ class RollSettingsDialog(QDialog):
         col.addWidget(self._build_process_group())
         col.addWidget(self._build_scanning_group())
         col.addWidget(self._build_roll_group())
+        col.addWidget(self._build_add_tags_row())
         for label in _SIMPLE_GROUPS:
             col.addWidget(self._build_simple_group(label))
         col.addStretch()
@@ -408,6 +410,23 @@ class RollSettingsDialog(QDialog):
         self.capture_roll_edit.textEdited.connect(lambda _t: self._checks["Roll"].setChecked(True))
         return self._group("Roll", self.capture_roll_edit)
 
+    def _build_add_tags_row(self) -> QWidget:
+        wrapper = QWidget()
+        col = QVBoxLayout(wrapper)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(THEME.space_sm)
+        self.tags_check = tool_toggle("", tr("Add Tags"), tr("Add these tags to each frame and keep the tags it has"), align_left=True)
+        col.addWidget(self.tags_check)
+        self.add_tags_edit = QLineEdit()
+        self.add_tags_edit.setPlaceholderText(tr("e.g. harbor, boats"))
+        self.add_tags_edit.textEdited.connect(lambda _t: self.tags_check.setChecked(True))
+        inset = QWidget()
+        inset_layout = QVBoxLayout(inset)
+        inset_layout.setContentsMargins(THEME.space_xl, 0, 0, 0)
+        inset_layout.addWidget(self.add_tags_edit)
+        col.addWidget(inset)
+        return wrapper
+
     # ── preset shortcut ─────────────────────────────────────────────────
 
     def _build_preset_row(self) -> QHBoxLayout:
@@ -508,6 +527,9 @@ class RollSettingsDialog(QDialog):
             format_other=self.format_other_edit.text().strip() if self._meta.format == "Other" else "",
         )
         return replace(WorkspaceConfig(), metadata=meta)
+
+    def added_tags(self) -> tuple[str, ...]:
+        return parse_tags(self.add_tags_edit.text()) if self.tags_check.isChecked() else ()
 
     def scope(self) -> str:
         return self._scope_choice.currentData()

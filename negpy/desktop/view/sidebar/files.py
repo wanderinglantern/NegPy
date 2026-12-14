@@ -59,6 +59,7 @@ from PyQt6.QtWidgets import (
 
 from negpy.kernel.system.text import count_of
 from negpy.desktop.controller import SCENES_NEED_A_ROLL, AppController
+from negpy.desktop.photo_text import with_added_tags
 from negpy.desktop.session import AppState, can_edit_triplet, composite_kind, is_plain_triplet, trichrome_merge_indices
 from negpy.desktop.view.canvas.toolbar import CANVAS_COLORS
 from negpy.desktop.view.confirm import (
@@ -2456,9 +2457,11 @@ class FileBrowser(QWidget):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         rows = dlg.selected_rows()
-        if not rows:
+        tags = dlg.added_tags()
+        if not rows and not tags:
             return
-        if self.controller.session.apply_preset_fields(dlg.selected_config(), rows, dlg.scope()):
+        finish = (lambda cfg: with_added_tags(cfg, tags)) if tags else None
+        if self.controller.session.apply_preset_fields(dlg.selected_config(), rows, dlg.scope(), finish=finish):
             self.controller.request_render()
 
     def _folder_name_for_gear_suggestion(self) -> str:

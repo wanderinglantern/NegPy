@@ -381,6 +381,7 @@ def test_open_roll_settings_dialog_routes_rows_and_scope_to_session(browser, ses
     mock_dlg = MagicMock()
     mock_dlg.exec.return_value = QDialog.DialogCode.Accepted
     mock_dlg.selected_rows.return_value = rows
+    mock_dlg.added_tags.return_value = ()
     mock_dlg.selected_config.return_value = _edited_cfg()
     mock_dlg.scope.return_value = "selection"
     with patch("negpy.desktop.view.sidebar.files.RollSettingsDialog", return_value=mock_dlg) as ctor:
@@ -388,7 +389,7 @@ def test_open_roll_settings_dialog_routes_rows_and_scope_to_session(browser, ses
 
     assert ctor.call_args.kwargs["sel_count"] == 2  # both selected frames
     assert ctor.call_args.kwargs["roll_count"] == 4  # every visible frame
-    session.apply_preset_fields.assert_called_once_with(mock_dlg.selected_config.return_value, rows, "selection")
+    session.apply_preset_fields.assert_called_once_with(mock_dlg.selected_config.return_value, rows, "selection", finish=None)
     browser.controller.request_render.assert_called_once()
 
 
@@ -427,9 +428,25 @@ def test_open_roll_settings_dialog_noop_when_nothing_is_ticked(browser, session)
     mock_dlg = MagicMock()
     mock_dlg.exec.return_value = QDialog.DialogCode.Accepted
     mock_dlg.selected_rows.return_value = []
+    mock_dlg.added_tags.return_value = ()
     with patch("negpy.desktop.view.sidebar.files.RollSettingsDialog", return_value=mock_dlg):
         browser._open_roll_settings_dialog()
     session.apply_preset_fields.assert_not_called()
+
+
+def test_open_roll_settings_dialog_applies_tags_alone(browser, session):
+    session.state.selected_file_idx = 0
+    session.apply_preset_fields = MagicMock(return_value=2)
+    mock_dlg = MagicMock()
+    mock_dlg.exec.return_value = QDialog.DialogCode.Accepted
+    mock_dlg.selected_rows.return_value = []
+    mock_dlg.added_tags.return_value = ("harbor",)
+    mock_dlg.scope.return_value = "roll"
+    with patch("negpy.desktop.view.sidebar.files.RollSettingsDialog", return_value=mock_dlg):
+        browser._open_roll_settings_dialog()
+    finish = session.apply_preset_fields.call_args.kwargs["finish"]
+    assert session.apply_preset_fields.call_args.args[1] == []
+    assert finish(WorkspaceConfig()).metadata.photo_tags == ("harbor",)
 
 
 def test_open_roll_settings_dialog_also_prefills_a_gear_match(browser, session):

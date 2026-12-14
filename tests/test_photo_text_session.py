@@ -2,8 +2,11 @@
 
 from dataclasses import replace
 
+from negpy.desktop.photo_text import with_added_tags
 from negpy.desktop.session import DesktopSessionManager
 from negpy.desktop.settings_catalog import all_rows
+from negpy.domain.models import WorkspaceConfig
+from negpy.features.metadata.text_fields import add_tags
 from negpy.infrastructure.storage.repository import StorageRepository
 from negpy.kernel.system.config import DEFAULT_WORKSPACE_CONFIG
 from tests.test_batch_undo import _session
@@ -26,6 +29,7 @@ def _set_text(session, repo, key, title, caption, tags) -> None:
 
 
 def _with_text(tmp_path):
+    tmp_path.mkdir(exist_ok=True)
     session, repo = _session(tmp_path)
     for key in ("h1", "h2", "h3"):
         _set_text(session, repo, key, f"Title {key}", f"Caption {key}", (f"tag-{key}", "shared"))
@@ -99,3 +103,61 @@ def test_same_title_twice_is_one_history_step(tmp_path):
     index = session.state.undo_index
     _set_text(session, repo, "h1", "Same", "", ())
     assert session.state.undo_index == index
+
+
+def _bulk(session, tags, scope) -> None:
+    session.apply_preset_fields(WorkspaceConfig(), [], scope, finish=lambda c: with_added_tags(c, tags))
+
+
+def _all_tags(session, repo) -> list:
+    return [_text(session, repo, key)[2] for key in ("h1", "h2", "h3")]
+
+
+def test_bulk_add_tags_equals_one_frame_at_a_time(tmp_path):
+    bulk, bulk_repo = _with_text(tmp_path / "a")
+    single, single_repo = _with_text(tmp_path / "b")
+    _bulk(bulk, ("harbor", "boats"), "selection")
+    for idx in (0, 1, 2):
+        single.select_file(idx)
+        _bulk(single, ("harbor", "boats"), "current")
+    assert _all_tags(bulk, bulk_repo) == _all_tags(single, single_repo)
+    assert _text(bulk, bulk_repo, "h2")[2] == ("tag-h2", "shared", "harbor", "boats")
+
+
+def test_adding_the_same_tags_twice_changes_nothing(tmp_path):
+    session, repo = _with_text(tmp_path)
+    _bulk(session, ("harbor", "boats"), "selection")
+    first = _all_tags(session, repo)
+    _bulk(session, ("harbor", "boats"), "selection")
+    assert _all_tags(session, repo) == first
+
+
+def test_bulk_add_tags_keeps_each_frames_own_tags_and_order(tmp_path):
+    session, repo = _with_text(tmp_path)
+    _set_text(session, repo, "h2", "T2", "C2", ("x", "harbor"))
+    _bulk(session, ("harbor", "boats"), "selection")
+    assert _text(session, repo, "h2") == ("T2", "C2", ("x", "harbor", "boats"))
+
+
+def test_undo_last_batch_takes_back_added_tags_then_reapply(tmp_path):
+    session, repo = _with_text(tmp_path)
+    before = _all_tags(session, repo)
+    _bulk(session, ("harbor", "boats"), "selection")
+    after = _all_tags(session, repo)
+    assert after != before
+    session.undo_last_batch()
+    assert _all_tags(session, repo) == before
+    _bulk(session, ("harbor", "boats"), "selection")
+    assert _all_tags(session, repo) == after
+
+
+def test_panel_edit_and_bulk_add_in_both_orders_agree(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    first, first_repo = _session(tmp_path / "a")
+    _set_text(first, first_repo, "h1", "", "", ("a",))
+    _bulk(first, ("b",), "selection")
+    second, second_repo = _session(tmp_path / "b")
+    _bulk(second, ("b",), "selection")
+    _set_text(second, second_repo, "h1", "", "", add_tags(second.state.config.metadata.photo_tags, "a"))
+    assert set(first.state.config.metadata.photo_tags) == set(second.state.config.metadata.photo_tags) == {"a", "b"}

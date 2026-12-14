@@ -100,3 +100,27 @@ def test_apply_detected_gear_with_nothing_detected_is_a_noop(qapp):
     dlg = _dialog(_cfg())
     dlg.apply_detected_gear(camera_id="", film_stock_id="")
     assert not dlg._checks["Analog Gear"].isChecked()
+
+
+def test_add_tags_row_is_off_and_empty_at_first(qapp):
+    dlg = _dialog(_cfg())
+    assert not dlg.tags_check.isChecked()
+    assert dlg.added_tags() == ()
+    dlg.add_tags_edit.setText("harbor")
+    assert not dlg.tags_check.isChecked()
+    assert dlg.added_tags() == ()
+
+
+def test_typing_tags_turns_the_row_on_and_reads_them(qapp):
+    dlg = _dialog(_cfg())
+    dlg.add_tags_edit.setText("harbor, boats")
+    dlg.add_tags_edit.textEdited.emit("harbor, boats")
+    assert dlg.tags_check.isChecked()
+    assert dlg.added_tags() == ("harbor", "boats")
+
+
+def test_tags_row_is_not_a_catalog_row(qapp):
+    dlg = _dialog(_cfg())
+    dlg.add_tags_edit.setText("harbor")
+    dlg.tags_check.setChecked(True)
+    assert dlg.selected_rows() == []
