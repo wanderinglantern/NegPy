@@ -206,7 +206,9 @@ class MainWindow(QMainWindow):
             self.setWindowState(Qt.WindowState.WindowMaximized)
 
     def closeEvent(self, event) -> None:
-        self.right_panel.metadata_sidebar.commit_pending()
+        right_panel = getattr(self, "right_panel", None)
+        if right_panel is not None:
+            right_panel.metadata_sidebar.commit_pending()
         space_pan_filter = getattr(self, "space_pan_filter", None)
         if space_pan_filter is not None:
             space_pan_filter.uninstall()
