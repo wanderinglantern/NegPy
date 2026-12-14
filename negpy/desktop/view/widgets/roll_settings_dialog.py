@@ -133,13 +133,8 @@ class RollSettingsDialog(QDialog):
 
     # ── group scaffolding ───────────────────────────────────────────────
 
-    def _group(self, label: str, content: QWidget) -> QWidget:
-        row = _METADATA_ROWS[label]
-        default = MetadataConfig()
-        edited = any(getattr(self._meta, f) != getattr(default, f) for f in row.fields)
-        box = tool_toggle("", tr(label), tr("Apply the {value} values below", value=tr(label)), align_left=True)
-        box.setChecked(edited)
-        self._checks[label] = box
+    @staticmethod
+    def _toggle_block(box: QPushButton, content: QWidget) -> QWidget:
         wrapper = QWidget()
         col = QVBoxLayout(wrapper)
         col.setContentsMargins(0, 0, 0, 0)
@@ -151,6 +146,15 @@ class RollSettingsDialog(QDialog):
         inset_layout.addWidget(content)
         col.addWidget(inset)
         return wrapper
+
+    def _group(self, label: str, content: QWidget) -> QWidget:
+        row = _METADATA_ROWS[label]
+        default = MetadataConfig()
+        edited = any(getattr(self._meta, f) != getattr(default, f) for f in row.fields)
+        box = tool_toggle("", tr(label), tr("Apply the {value} values below", value=tr(label)), align_left=True)
+        box.setChecked(edited)
+        self._checks[label] = box
+        return self._toggle_block(box, content)
 
     def _set_meta(self, group: str, **kwargs) -> None:
         self._meta = replace(self._meta, **kwargs)
@@ -411,21 +415,12 @@ class RollSettingsDialog(QDialog):
         return self._group("Roll", self.capture_roll_edit)
 
     def _build_add_tags_row(self) -> QWidget:
-        wrapper = QWidget()
-        col = QVBoxLayout(wrapper)
-        col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(THEME.space_sm)
         self.tags_check = tool_toggle("", tr("Add Tags"), tr("Add these tags to each frame and keep the tags it has"), align_left=True)
-        col.addWidget(self.tags_check)
         self.add_tags_edit = QLineEdit()
         self.add_tags_edit.setPlaceholderText(tr("e.g. harbor, boats"))
+        self.add_tags_edit.setToolTip(wrap_tooltip(tr("Keywords for the picture, with a comma between them.")))
         self.add_tags_edit.textEdited.connect(lambda _t: self.tags_check.setChecked(True))
-        inset = QWidget()
-        inset_layout = QVBoxLayout(inset)
-        inset_layout.setContentsMargins(THEME.space_xl, 0, 0, 0)
-        inset_layout.addWidget(self.add_tags_edit)
-        col.addWidget(inset)
-        return wrapper
+        return self._toggle_block(self.tags_check, self.add_tags_edit)
 
     # ── preset shortcut ─────────────────────────────────────────────────
 

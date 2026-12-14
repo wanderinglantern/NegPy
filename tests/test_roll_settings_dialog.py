@@ -124,3 +124,7 @@ def test_tags_row_is_not_a_catalog_row(qapp):
     dlg.add_tags_edit.setText("harbor")
     dlg.tags_check.setChecked(True)
     assert dlg.selected_rows() == []
+
+
+def test_add_tags_edit_has_a_tooltip(qapp):
+    assert _dialog(_cfg()).add_tags_edit.toolTip()

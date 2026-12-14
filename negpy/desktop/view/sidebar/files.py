@@ -2462,6 +2462,7 @@ class FileBrowser(QWidget):
             return
         finish = (lambda cfg: with_added_tags(cfg, tags)) if tags else None
         if self.controller.session.apply_preset_fields(dlg.selected_config(), rows, dlg.scope(), finish=finish):
+            self.controller.config_updated.emit()
             self.controller.request_render()
 
     def _folder_name_for_gear_suggestion(self) -> str:

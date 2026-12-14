@@ -6,7 +6,7 @@ from negpy.desktop.photo_text import with_added_tags
 from negpy.desktop.session import DesktopSessionManager
 from negpy.desktop.settings_catalog import all_rows
 from negpy.domain.models import WorkspaceConfig
-from negpy.features.metadata.text_fields import add_tags
+from negpy.features.metadata.text_fields import PHOTO_TAGS_MAX, add_tags
 from negpy.infrastructure.storage.repository import StorageRepository
 from negpy.kernel.system.config import DEFAULT_WORKSPACE_CONFIG
 from tests.test_batch_undo import _session
@@ -128,8 +128,22 @@ def test_adding_the_same_tags_twice_changes_nothing(tmp_path):
     session, repo = _with_text(tmp_path)
     _bulk(session, ("harbor", "boats"), "selection")
     first = _all_tags(session, repo)
+    steps = {key: repo.get_max_history_index(key) for key in ("h2", "h3")}
     _bulk(session, ("harbor", "boats"), "selection")
     assert _all_tags(session, repo) == first
+    assert {key: repo.get_max_history_index(key) for key in ("h2", "h3")} == steps
+    session.undo_last_batch()
+    assert [_text(session, repo, k)[2] for k in ("h2", "h3")] == [("tag-h2", "shared"), ("tag-h3", "shared")]
+
+
+def test_a_frame_already_at_the_tag_limit_gets_no_history_step(tmp_path):
+    session, repo = _with_text(tmp_path)
+    full = tuple(f"t{i}" for i in range(PHOTO_TAGS_MAX))
+    _set_text(session, repo, "h2", "T", "C", full)
+    steps = repo.get_max_history_index("h2")
+    _bulk(session, ("extra",), "selection")
+    assert _text(session, repo, "h2")[2] == full
+    assert repo.get_max_history_index("h2") == steps
 
 
 def test_bulk_add_tags_keeps_each_frames_own_tags_and_order(tmp_path):

@@ -1959,18 +1959,21 @@ class DesktopSessionManager(QObject):
                 overlaid = apply_selected_fields(source, before, rows)
                 self.update_config(finish(overlaid) if finish else overlaid, persist=True, render=False)
                 self.relock_diverged_cards(before, applied=_row_fields(rows))
-                count += 1
+                count += int(self.state.config != before)
                 continue
             target_hash = self.state.uploaded_files[idx]["hash"]
             target_config = self.config_for_asset(self.state.uploaded_files[idx])
             synced = apply_selected_fields(source, target_config, rows)
             if finish:
                 synced = finish(synced)
-            self.push_external_history(target_hash, target_config, synced)
-            self.repo.save_file_settings(target_hash, synced, file_path=self.state.uploaded_files[idx]["path"])
+            if synced != target_config:
+                self.push_external_history(target_hash, target_config, synced)
+                self.repo.save_file_settings(target_hash, synced, file_path=self.state.uploaded_files[idx]["path"])
+                changed_hashes.append(target_hash)
+                count += 1
+            else:
+                self._note_card_locks(self.state.uploaded_files[idx])
             self._lock_diverged_cards(self.state.uploaded_files[idx], synced, target_config, applied=_row_fields(rows))
-            changed_hashes.append(target_hash)
-            count += 1
 
         if count:
             n = len(rows) + int(finish is not None)

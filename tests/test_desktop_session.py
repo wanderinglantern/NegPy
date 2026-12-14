@@ -1728,7 +1728,8 @@ class TestDesktopSessionSync(unittest.TestCase):
         self.session.asset_model.set_filter(".arw", regex=False)  # hides c.jpg
         self.session.state.selected_indices = [0, 1, 2]
 
-        count = self.session.apply_preset_fields(WorkspaceConfig(), [_row("Print Density")], scope="selection")
+        source = replace(WorkspaceConfig(), exposure=replace(WorkspaceConfig().exposure, density=1.7))
+        count = self.session.apply_preset_fields(source, [_row("Print Density")], scope="selection")
 
         self.assertEqual(count, 2)
         saved = {c.args[0] for c in self.mock_repo.save_file_settings.call_args_list}

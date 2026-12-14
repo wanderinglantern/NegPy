@@ -158,3 +158,32 @@ def test_a_card_reset_just_after_typing_is_not_undone_by_the_timer(rig):
 
     assert session.state.config.metadata.photo_title == ""
     assert sidebar.title_edit.text() == ""
+
+
+def test_roll_settings_added_tags_reach_the_open_frames_text_card(rig):
+    from types import SimpleNamespace
+
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QDialog
+
+    from negpy.desktop.view.sidebar.files import FileBrowser
+
+    class _Emitter(QObject):
+        config_updated = pyqtSignal()
+
+    session, _repo, sidebar = rig
+    emitter = _Emitter()
+    emitter.config_updated.connect(sidebar.sync_ui)
+    owner = SimpleNamespace(controller=SimpleNamespace(session=session, config_updated=emitter.config_updated, request_render=MagicMock()))
+    dlg = MagicMock()
+    dlg.exec.return_value = QDialog.DialogCode.Accepted
+    dlg.selected_rows.return_value = []
+    dlg.added_tags.return_value = ("harbor",)
+    dlg.selected_config.return_value = DEFAULT_WORKSPACE_CONFIG
+    dlg.scope.return_value = "current"
+
+    FileBrowser._exec_roll_settings_dialog(owner, dlg)
+
+    assert sidebar.tags_edit.text() == "harbor"
+    sidebar.commit_pending()
+    assert session.state.config.metadata.photo_tags == ("harbor",)
