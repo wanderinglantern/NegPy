@@ -114,3 +114,19 @@ def test_closing_the_window_saves_typed_text():
     window.closeEvent(QCloseEvent())
 
     window.right_panel.metadata_sidebar.commit_pending.assert_called_once_with()
+
+
+def test_typed_text_survives_undo_then_redo_after_reentry(rig):
+    session, repo, sidebar = rig
+    _type_text(sidebar)
+
+    session.select_file(1)
+    session.select_file(0)
+    assert session.state.config.metadata.photo_title == "Harbor at dawn"
+
+    session.undo()
+    assert session.state.config.metadata.photo_title == ""
+    session.redo()
+
+    assert session.state.config.metadata.photo_title == "Harbor at dawn"
+    assert repo.load_file_settings("h1").metadata.photo_title == "Harbor at dawn"
