@@ -602,6 +602,7 @@ class MetadataSidebar(BaseSidebar):
         self.preview_timer.start()
 
     def _connect_signals(self) -> None:
+        self.controller.session.active_file_changing.connect(self.commit_pending)
         self.protect_btn.toggled.connect(self._on_protect_toggled)
         self.description_fields_btn.clicked.connect(self._open_description_fields)
         self.gear_clear_btn.clicked.connect(self._on_gear_clear)
@@ -1002,6 +1003,14 @@ class MetadataSidebar(BaseSidebar):
     def _on_format_changed(self, text: str) -> None:
         self.format_other_edit.setVisible(self.format_combo.currentData() == "Other")
         self._mark_dirty()
+
+    def commit_pending(self) -> None:
+        """Writes typed-but-uncommitted text now, to the frame it was typed on. Called before the
+        frame changes or the window closes, so the 500 ms timer never fires onto the next frame."""
+        if not self._dirty:
+            return
+        self.update_timer.stop()
+        self._persist_all_metadata_settings()
 
     def _persist_all_metadata_settings(self) -> None:
         if not self._dirty:
