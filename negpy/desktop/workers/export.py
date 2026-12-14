@@ -2,6 +2,7 @@ from negpy.kernel.system.i18n import tr
 from negpy.kernel.system import timing
 from negpy.kernel.system.logging import get_logger
 from collections import deque
+from datetime import datetime
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import List, Optional, Any, Union
@@ -30,6 +31,7 @@ from negpy.features.metadata.fsdate import sync_export_filesystem_dates
 from negpy.features.metadata.models import MetadataConfig
 from negpy.infrastructure.loaders.helpers import read_exif_from_file
 from negpy.infrastructure.display.color_spaces import WORKING_COLOR_SPACE, ColorSpaceRegistry
+from negpy.services.assets.photo_id import photo_id_for_edit_key
 from negpy.services.rendering.image_processor import ImageProcessor
 from negpy.features.hdr.models import hdr_frame_paths
 from negpy.services.export.print import PrintService
@@ -93,6 +95,14 @@ class ExportTask:
     # The two halves' own edits, for a whole-frame scan that was worked on split.
     # Set means one file holding both frames; `params` is then only a naming/metadata carrier.
     diptych: Optional[tuple[WorkspaceConfig, WorkspaceConfig]] = None
+
+
+def export_identity(task: ExportTask) -> tuple[str, str]:
+    """(photo ID, export time) for the file this task writes."""
+    return (
+        photo_id_for_edit_key(str(task.file_info.get("hash") or "")),
+        datetime.now().astimezone().isoformat(timespec="seconds"),
+    )
 
 
 @dataclass(frozen=True)
@@ -352,11 +362,14 @@ class ExportWorker(QObject):
                     # rewrite re-compresses the full-res file.
                     embed_plan = None
                     if task.metadata_config is not None and task.export_settings.export_fmt in (ExportFormat.TIFF, ExportFormat.PNG):
+                        photo_id, export_time = export_identity(task)
                         embed_plan = export_embed_plan(
                             task.metadata_config,
                             task.source_exif,
                             task.file_info["path"],
                             resolution=_export_resolution(task),
+                            photo_id=photo_id,
+                            export_time=export_time,
                         )
 
                     if task.export_settings.overwrite:
@@ -472,7 +485,15 @@ class ExportWorker(QObject):
                     resolution=resolution,
                 )
             else:
-                bits = embed_metadata(bits, task.metadata_config, task.source_exif, resolution=resolution)
+                photo_id, export_time = export_identity(task)
+                bits = embed_metadata(
+                    bits,
+                    task.metadata_config,
+                    task.source_exif,
+                    resolution=resolution,
+                    photo_id=photo_id,
+                    export_time=export_time,
+                )
         timing.lap("metadata")
 
         out_dir, filename, ext = resolve_export_naming(task)
