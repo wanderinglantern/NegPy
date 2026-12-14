@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
+from negpy.features.metadata.text_fields import normalize_caption, normalize_tags, normalize_title
 
 # "" is a format nobody set, and it is a row of its own: it is not "Other".
 FORMAT_UNSET = "—"
@@ -171,7 +172,21 @@ class MetadataConfig:
     # explicit tuple is per-frame and is not overwritten by sticky.
     description_fields: Optional[tuple[str, ...]] = None
 
+    # Per-frame text for publishing; in no preset, Apply or sticky setting.
+    photo_title: str = ""
+    photo_caption: str = ""
+    photo_tags: tuple[str, ...] = ()
+
     def __post_init__(self) -> None:
+        for name, normalize in (
+            ("photo_title", normalize_title),
+            ("photo_caption", normalize_caption),
+            ("photo_tags", normalize_tags),
+        ):
+            value = getattr(self, name)
+            normalized = normalize(value)
+            if normalized != value:
+                object.__setattr__(self, name, normalized)
         if self.description_fields is None:
             return
         normalized = normalize_description_fields(self.description_fields)

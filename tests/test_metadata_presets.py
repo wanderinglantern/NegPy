@@ -36,7 +36,7 @@ from negpy.services.assets.migrations.gear_presets import migrate_gear_presets
 from negpy.services.assets.presets import PRESET_NOTES_KEY, MetadataPresets, Presets, is_valid_preset_name, preset_notes, with_preset_notes
 
 # A frame number belongs to one frame, so it is not offered as a preset field.
-_UNPRESETABLE = {"capture_frame"}
+_UNPRESETABLE = {"capture_frame", "photo_title", "photo_caption", "photo_tags"}
 
 
 class _FakeRepo:

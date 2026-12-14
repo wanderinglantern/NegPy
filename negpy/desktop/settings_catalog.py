@@ -335,7 +335,7 @@ CATALOG: list[tuple[str, tuple[SettingRow, ...]]] = [
         ),
         _row(mark("Process"), "metadata", *PROCESS_FIELDS, fmt=_fmt_process),
         _row(mark("Scanning"), "metadata", *SCANNING_FIELDS, fmt=lambda v: _fmt_scalar(v[0])),
-        # capture_frame is deliberately absent: a frame number is unique to one frame.
+        # capture_frame and the three photo text fields are deliberately absent: each belongs to one frame.
         _row(mark("Roll"), "metadata", "capture_roll"),
         _row(mark("Exposure"), "metadata", "exposure_override"),
         _row(mark("Protect Original Metadata"), "metadata", "protect_original_metadata", sticky=True),
