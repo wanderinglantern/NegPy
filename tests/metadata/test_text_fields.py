@@ -105,3 +105,28 @@ def test_field_names_are_unique_in_the_flat_namespace():
     for name in PHOTO_TEXT_FIELDS:
         owners = [type(s).__name__ for s in sections if hasattr(s, "__dataclass_fields__") and name in {f.name for f in fields(s)}]
         assert owners == ["MetadataConfig"]
+
+
+def test_normalization_is_idempotent_when_a_cut_lands_on_a_space():
+    title = "x" * 499 + " y"
+    caption = "x" * 9999 + " y"
+    tag = "x" * 99 + " y"
+    for normalize, value in ((normalize_title, title), (normalize_caption, caption), (lambda v: normalize_tags(v)[0], tag)):
+        once = normalize(value)
+        assert normalize(once) == once
+        assert once == once.strip()
+    assert replace(MetadataConfig(photo_title=title), developer="D").photo_title == MetadataConfig(photo_title=title).photo_title
+
+
+def test_xml_forbidden_characters_are_dropped():
+    assert parse_tags("a\x00b") == ("ab",)
+    assert normalize_title("a\x0bb") == "ab"
+    assert normalize_caption("a\x1fb\ud800") == "ab"
+    assert normalize_tags(["a￾b￿"]) == ("ab",)
+    assert normalize_caption("a\tb\nc") == "a\tb\nc"
+
+
+def test_line_breaks_in_a_tag_become_one_space():
+    assert normalize_tags(["a\nb", "c\r\n\nd"]) == ("a b", "c d")
+    tags = normalize_tags(["a\nb", 'x, "y"'])
+    assert parse_tags(format_tags(tags)) == tags

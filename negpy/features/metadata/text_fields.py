@@ -11,20 +11,25 @@ PHOTO_TAGS_MAX = 75
 PHOTO_TEXT_FIELDS: tuple[str, ...] = ("photo_title", "photo_caption", "photo_tags")
 
 _LINE_BREAKS = re.compile(r"[\r\n]+")
+_XML_FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _clean(text: object) -> str:
+    return _XML_FORBIDDEN.sub("", str(text))
 
 
 def normalize_title(text: object) -> str:
     """One line: each run of line breaks becomes one space."""
     if text is None:
         return ""
-    return _LINE_BREAKS.sub(" ", str(text)).strip()[:PHOTO_TITLE_MAX]
+    return _LINE_BREAKS.sub(" ", _clean(text)).strip()[:PHOTO_TITLE_MAX].strip()
 
 
 def normalize_caption(text: object) -> str:
     """Line ends become "\\n"; inner lines stay."""
     if text is None:
         return ""
-    return str(text).replace("\r\n", "\n").replace("\r", "\n").strip()[:PHOTO_CAPTION_MAX]
+    return _clean(text).replace("\r\n", "\n").replace("\r", "\n").strip()[:PHOTO_CAPTION_MAX].strip()
 
 
 def _tag_values(tags: object) -> list[object]:
@@ -41,7 +46,7 @@ def _append_new(out: list[str], tags: object) -> None:
     for raw in _tag_values(tags):
         if len(out) >= PHOTO_TAGS_MAX:
             return
-        tag = str(raw).strip()[:PHOTO_TAG_MAX]
+        tag = _LINE_BREAKS.sub(" ", _clean(raw)).strip()[:PHOTO_TAG_MAX].strip()
         if tag and tag not in out:
             out.append(tag)
 
