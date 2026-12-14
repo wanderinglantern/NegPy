@@ -366,10 +366,13 @@ def _resolve_payload(
     config: MetadataConfig,
     gear: Optional[GearLibrary],
     source_exif: Optional[dict],
+    *,
+    photo_id: str = "",
+    export_time: str = "",
 ) -> MetadataPayload:
     if gear is None:
         gear = GearProfiles.load_library()
-    return build_metadata_payload(config, gear, source_exif)
+    return build_metadata_payload(config, gear, source_exif, photo_id=photo_id, export_time=export_time)
 
 
 def _read_xmp_from_source(source_path: str) -> Optional[bytes]:
@@ -551,9 +554,12 @@ def _merged_exif_and_payload(
     config: MetadataConfig,
     source_exif: Optional[dict],
     gear: Optional[GearLibrary] = None,
+    *,
+    photo_id: str = "",
+    export_time: str = "",
 ) -> tuple[dict, Any]:
     """Source EXIF merged with the config's custom fields, plus the resolved payload."""
-    payload = _resolve_payload(config, gear, source_exif)
+    payload = _resolve_payload(config, gear, source_exif, photo_id=photo_id, export_time=export_time)
 
     if source_exif is not None:
         merged = copy.deepcopy(source_exif)
@@ -588,6 +594,9 @@ def embed_metadata(
     source_exif: Optional[dict],
     gear: Optional[GearLibrary] = None,
     resolution: Optional[Resolution] = None,
+    *,
+    photo_id: str = "",
+    export_time: str = "",
 ) -> bytes:
     """
     Insert custom metadata + preserved source EXIF + XMP into exported image bytes.
@@ -595,7 +604,7 @@ def embed_metadata(
     ``resolution`` replaces the source's, for the formats whose only resolution
     record is the EXIF block.
     """
-    merged, payload = _merged_exif_and_payload(config, source_exif, gear)
+    merged, payload = _merged_exif_and_payload(config, source_exif, gear, photo_id=photo_id, export_time=export_time)
     xmp_bytes = build_xmp_bytes(payload) if payload.has_any_data() else None
 
     try:
@@ -822,6 +831,9 @@ def export_embed_plan(
     source_path: str,
     gear: Optional[GearLibrary] = None,
     resolution: Optional[Resolution] = None,
+    *,
+    photo_id: str = "",
+    export_time: str = "",
 ) -> Optional[tuple[bytes, Optional[bytes], bool]]:
     """(exif_bytes, xmp_bytes, fold_user_comment) for embedding at first encode.
     None when there is nothing to embed or the payload cannot be built; the
@@ -834,7 +846,7 @@ def export_embed_plan(
             if not exif_dict:
                 return None
             return piexif.dump(_sanitize_exif(exif_dict)), _source_xmp(source_path, exif_dict), False
-        merged, payload = _merged_exif_and_payload(config, source_exif, gear)
+        merged, payload = _merged_exif_and_payload(config, source_exif, gear, photo_id=photo_id, export_time=export_time)
         xmp_bytes = build_xmp_bytes(payload) if payload.has_any_data() else None
         return piexif.dump(_sanitize_exif(_with_resolution(merged, resolution))), xmp_bytes, True
     except Exception:

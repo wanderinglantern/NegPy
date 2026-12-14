@@ -20,6 +20,8 @@ _NS = {
     "negpy": "https://negpy.app/ns/1.0/",
 }
 
+_XML_NS = "http://www.w3.org/XML/1998/namespace"
+
 for prefix, uri in _NS.items():
     ET.register_namespace(prefix, uri)
 
@@ -126,9 +128,20 @@ def build_xmp_xml(payload: MetadataPayload, *, standalone: bool = True) -> str:
 
     if payload.rating:
         _sub(desc, "xmp", "Rating", payload.rating)
+    if payload.export_time:
+        _sub(desc, "xmp", "MetadataDate", payload.export_time)
+    if payload.photo_id:
+        _sub(desc, "negpy", "PhotoID", payload.photo_id)
+
+    for name, text in (("title", payload.photo_title), ("description", payload.photo_caption)):
+        if text:
+            alt = ET.SubElement(ET.SubElement(desc, f"{{{_NS['dc']}}}{name}"), f"{{{_NS['rdf']}}}Alt")
+            li = ET.SubElement(alt, f"{{{_NS['rdf']}}}li")
+            li.set(f"{{{_XML_NS}}}lang", "x-default")
+            li.text = text
 
     keywords: list[str] = []
-    for val in (payload.film_stock, payload.film_manufacturer, payload.film_format, payload.film_color_type):
+    for val in (payload.film_stock, payload.film_manufacturer, payload.film_format, payload.film_color_type, *payload.photo_tags):
         if val and val not in keywords:
             keywords.append(val)
     if keywords:

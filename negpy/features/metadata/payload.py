@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Optional
 
 from negpy.kernel.system.i18n import mark, tr
@@ -17,6 +17,7 @@ from negpy.features.metadata.capture import (
 )
 from negpy.features.metadata.exif_read import ScanExif, extract_scan_from_exif, source_xmp_rating
 from negpy.features.metadata.gear_models import GearLibrary
+from negpy.features.metadata.text_fields import format_tags
 from negpy.features.metadata.models import (
     MetadataConfig,
     PUSH_PULL_LABELS,
@@ -125,6 +126,11 @@ class MetadataPayload:
     development_temperature: str = ""
     notes: str = ""
     rating: str = ""
+    photo_title: str = ""
+    photo_caption: str = ""
+    photo_tags: tuple[str, ...] = ()
+    photo_id: str = ""
+    export_time: str = ""
     exif_flags: ExifWriteFlags = ExifWriteFlags()
 
     def developer_display(self) -> str:
@@ -155,6 +161,16 @@ class MetadataPayload:
     def to_preview_sections(self) -> list[tuple[str, list[tuple[str, str]]]]:
         """Grouped preview: original capture, scan rig, process."""
         sections: list[tuple[str, list[tuple[str, str]]]] = []
+
+        text: list[tuple[str, str]] = []
+        if self.photo_title:
+            text.append((mark("Title"), self.photo_title))
+        if self.photo_caption:
+            text.append((mark("Caption"), self.photo_caption))
+        if self.photo_tags:
+            text.append((mark("Tags"), format_tags(self.photo_tags)))
+        if text:
+            sections.append((mark("Text"), text))
 
         capture: list[tuple[str, str]] = []
         if self.capture_date is not None:
@@ -259,7 +275,7 @@ class MetadataPayload:
         return pairs
 
     def has_any_data(self) -> bool:
-        return bool(self.rating or self.to_preview_pairs())
+        return bool(self.rating or self.photo_id or self.export_time or self.to_preview_pairs())
 
 
 def _apex_from_f_number(f_number: float) -> float:
@@ -301,6 +317,9 @@ def build_metadata_payload(
     config: MetadataConfig,
     gear: Optional[GearLibrary] = None,
     source_exif: Optional[dict[str, Any]] = None,
+    *,
+    photo_id: str = "",
+    export_time: str = "",
 ) -> MetadataPayload:
     """Resolve gear IDs, config fields, and source scan EXIF into an export payload."""
     camera_make = config.camera_make
@@ -394,6 +413,11 @@ def build_metadata_payload(
             f"{format_temperature(config.process_temperature_c)} °C" if config.process_temperature_c is not None else ""
         ),
         rating=source_xmp_rating(source_exif),
+        photo_title=config.photo_title,
+        photo_caption=config.photo_caption,
+        photo_tags=config.photo_tags,
+        photo_id=photo_id,
+        export_time=export_time,
     )
 
     desc_fields = resolve_description_fields(config.description_fields)
@@ -403,45 +427,4 @@ def build_metadata_payload(
 
     exif_flags = compute_exif_write_flags(config, draft)
 
-    return MetadataPayload(
-        camera_make=draft.camera_make,
-        camera_model=draft.camera_model,
-        lens_make=draft.lens_make,
-        lens_model=draft.lens_model,
-        focal_length_mm=draft.focal_length_mm,
-        max_aperture=draft.max_aperture,
-        iso=draft.iso,
-        film_stock=draft.film_stock,
-        film_manufacturer=draft.film_manufacturer,
-        film_format=draft.film_format,
-        film_color_type=draft.film_color_type,
-        capture_exposure=draft.capture_exposure,
-        capture_roll=draft.capture_roll,
-        capture_frame=draft.capture_frame,
-        capture_date=draft.capture_date,
-        gps_latitude=draft.gps_latitude,
-        gps_longitude=draft.gps_longitude,
-        location_city=draft.location_city,
-        location_state=draft.location_state,
-        location_country=draft.location_country,
-        scan_camera_make=draft.scan_camera_make,
-        scan_camera_model=draft.scan_camera_model,
-        scan_lens_make=draft.scan_lens_make,
-        scan_lens_model=draft.scan_lens_model,
-        scan_focal_length_mm=draft.scan_focal_length_mm,
-        scan_aperture=draft.scan_aperture,
-        scan_iso=draft.scan_iso,
-        scan_exposure=draft.scan_exposure,
-        scan_method=draft.scan_method,
-        scan_datetime=draft.scan_datetime,
-        scan_gps_latitude=draft.scan_gps_latitude,
-        scan_gps_longitude=draft.scan_gps_longitude,
-        image_description=desc,
-        developer=draft.developer,
-        dilution=draft.dilution,
-        push_pull=draft.push_pull,
-        development_time=draft.development_time,
-        development_temperature=draft.development_temperature,
-        rating=draft.rating,
-        exif_flags=exif_flags,
-    )
+    return replace(draft, image_description=desc, exif_flags=exif_flags)
