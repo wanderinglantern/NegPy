@@ -12,6 +12,7 @@ from typing import Any, Callable, Collection, Dict, Iterable, Iterator, List, Op
 import numpy as np
 from PyQt6.QtCore import QAbstractListModel, QModelIndex, QObject, Qt, pyqtSignal
 
+from negpy.desktop.photo_text import with_photo_text_of
 from negpy.desktop.settings_catalog import BW_UNUSED_LAB_FIELDS, GLOBAL_TIER_SECTIONS, ROLL_CARD_LABELS, apply_selected_fields
 from negpy.features.retouch.models import HEAL_SIZE_MAX, HEAL_SIZE_MIN
 from negpy.services.capture.presets import PresetStore
@@ -2061,8 +2062,9 @@ class DesktopSessionManager(QObject):
             # Read before the reset unlocks the cards, which makes the frame resolve to the roll.
             target_config = self.config_for_asset(asset)
             self._note_card_locks(asset)
-            defaults = self._reset_frame(asset)
-            if idx == self.state.selected_file_idx:
+            is_open = idx == self.state.selected_file_idx
+            defaults = self._reset_frame(asset, self.state.config if is_open else target_config)
+            if is_open:
                 self.update_config(defaults, persist=True, render=False)
             else:
                 target_hash = asset["hash"]
@@ -2550,17 +2552,19 @@ class DesktopSessionManager(QObject):
         self.state_changed.emit()
         self.history_changed.emit()
 
-    def _reset_frame(self, asset: dict) -> WorkspaceConfig:
+    def _reset_frame(self, asset: dict, current: WorkspaceConfig) -> WorkspaceConfig:
         """Unlock *asset*'s roll cards and return what a reset writes: what a fresh frame
         in its roll gets, less the sticky look. DEFAULT_WORKSPACE_CONFIG, the scan-setup
-        preferences, the roll's defaults, then what the asset itself is."""
+        preferences, the roll's defaults, then what the asset itself is. The frame's own
+        text, taken from *current*, stays."""
         config = self._with_brush_size(self._with_scan_setup(DEFAULT_WORKSPACE_CONFIG))
         if asset.get("hash"):
             roll_id = rolls.frame_roll(self.repo, self.state.active_roll_id, asset)
             if roll_id is not None:
                 rolls.clear_frame_overrides(self.repo, roll_id, unforked_hash(asset["hash"]))
             config = self._overlay_roll_defaults(config, asset, fresh=True)
-        return self._mode_aware_reset_defaults(self._asset_defaults(config, asset))
+        result = self._mode_aware_reset_defaults(self._asset_defaults(config, asset))
+        return with_photo_text_of(result, current)
 
     @staticmethod
     def _mode_aware_reset_defaults(config: WorkspaceConfig) -> WorkspaceConfig:
@@ -2577,7 +2581,7 @@ class DesktopSessionManager(QObject):
         lift and the triplet/stitch/bracket wiring."""
         idx = self.state.selected_file_idx
         asset = self.state.uploaded_files[idx] if 0 <= idx < len(self.state.uploaded_files) else {}
-        self.update_config(self._reset_frame(asset), persist=True)
+        self.update_config(self._reset_frame(asset, self.state.config), persist=True)
 
     @_records_batch(mark("Reset Frames"))
     def reset_roll(self, assets: List[Dict]) -> None:
@@ -2590,8 +2594,9 @@ class DesktopSessionManager(QObject):
         for f_info in assets:
             old_p = self.config_for_asset(f_info)
             self._note_card_locks(f_info)
-            new_p = self._reset_frame(f_info)
-            if f_info["hash"] == self.state.current_file_hash:
+            is_open = f_info["hash"] == self.state.current_file_hash
+            new_p = self._reset_frame(f_info, self.state.config if is_open else old_p)
+            if is_open:
                 self.update_config(new_p, persist=True)
                 continue
             self.push_external_history(f_info["hash"], old_p, new_p)

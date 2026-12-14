@@ -221,4 +221,4 @@ def test_a_reset_frame_takes_its_rolls_frame_seed(repo, tmp_path):
     session = DesktopSessionManager(repo)
     session.state.active_roll_id = roll
 
-    assert session._reset_frame({"name": "a.tif", "path": path, "hash": "a"}).geometry.autocrop_ratio == "6:7"
+    assert session._reset_frame({"name": "a.tif", "path": path, "hash": "a"}, session.state.config).geometry.autocrop_ratio == "6:7"

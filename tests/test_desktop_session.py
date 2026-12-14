@@ -470,7 +470,7 @@ class TestDesktopSessionSync(unittest.TestCase):
     def test_a_fresh_frame_and_a_reset_take_the_users_brush_size(self):
         self._with_global(last_brush_size=20)
         self.assertEqual(self.session._apply_sticky_settings(WorkspaceConfig()).retouch.manual_dust_size, 20)
-        reset = self.session._reset_frame({"name": "file1.dng", "path": "path1", "hash": ""})
+        reset = self.session._reset_frame({"name": "file1.dng", "path": "path1", "hash": ""}, self.session.state.config)
         self.assertEqual(reset.retouch.manual_dust_size, 20)
 
     def test_a_stored_brush_size_out_of_range_is_clamped_and_garbage_ignored(self):
@@ -1443,14 +1443,16 @@ class TestDesktopSessionSync(unittest.TestCase):
 
         self.session.reset_roll(self.session.state.uploaded_files)
 
-        self.assertEqual(self.session.state.config, self.session._reset_frame(self.session.state.uploaded_files[0]))
+        self.assertEqual(
+            self.session.state.config, self.session._reset_frame(self.session.state.uploaded_files[0], self.session.state.config)
+        )
 
     def test_reset_roll_writes_other_frames_straight_to_the_db(self):
         self.session.select_file(0)  # hash1 active; hash2 is the "other" frame
 
         self.session.reset_roll(self.session.state.uploaded_files)
 
-        expected = self.session._reset_frame(self.session.state.uploaded_files[1])
+        expected = self.session._reset_frame(self.session.state.uploaded_files[1], self.session.state.config)
         self.mock_repo.save_file_settings.assert_any_call("hash2", expected, file_path="path2")
         # Recorded as an external history step, undoable after switching to it.
         steps = [c.args for c in self.mock_repo.save_history_step.call_args_list if c.args[0] == "hash2"]
