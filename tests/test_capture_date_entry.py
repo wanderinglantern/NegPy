@@ -178,6 +178,17 @@ def test_roll_settings_apply_waits_while_the_date_error_shows() -> None:
     assert dlg.apply_btn.isEnabled()
 
 
+def test_roll_settings_apply_follows_the_capture_date_row_while_the_date_is_unreadable() -> None:
+    dlg = _roll_dialog("1998-22")
+    dlg.capture_date_edit.setText("Sumer 1998")
+    assert not dlg.apply_btn.isEnabled()
+    row = dlg._checks["Capture Date"]
+    row.setChecked(False)
+    assert dlg.apply_btn.isEnabled()
+    row.setChecked(True)
+    assert not dlg.apply_btn.isEnabled()
+
+
 def test_roll_settings_reads_and_shows_an_approximate_date() -> None:
     dlg = _roll_dialog("1998-22")
     assert dlg.capture_date_edit.text() == "Summer 1998"

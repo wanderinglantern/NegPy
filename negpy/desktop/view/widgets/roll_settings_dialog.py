@@ -471,8 +471,8 @@ class RollSettingsDialog(QDialog):
     # ── footer / result ─────────────────────────────────────────────────
 
     def _sync_apply(self) -> None:
-        """Unreadable date text keeps the frame's date, so Apply would spread it across the roll."""
-        self.apply_btn.setEnabled(self.capture_date_error.isHidden())
+        """Unreadable date text keeps the frame's date, so Apply waits while the Capture Date row is on."""
+        self.apply_btn.setEnabled(self.capture_date_error.isHidden() or not self._checks["Capture Date"].isChecked())
 
     def _build_footer(self) -> QHBoxLayout:
         row = QHBoxLayout()
@@ -482,6 +482,7 @@ class RollSettingsDialog(QDialog):
         self.apply_btn = QPushButton(tr("Apply"))
         self.apply_btn.clicked.connect(self.accept)
         self.capture_date_edit.textChanged.connect(self._sync_apply)
+        self._checks["Capture Date"].toggled.connect(self._sync_apply)
         row.addWidget(cancel_btn)
         row.addWidget(self.apply_btn)
         return row
