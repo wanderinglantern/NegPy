@@ -43,7 +43,6 @@ _MONTH_WORDS = frozenset({name.casefold() for name in _MONTH_NAMES} | {name[:3].
 _MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {"spring", "summer", "fall", "autumn", "winter"}
 _WORDS = _MONTH_OR_SEASON_WORDS | {"circa", "s"}
 _CIRCA_RE = re.compile(r"\b(?:circa|c|ca|about|around|approx|approximately)\b\.?", re.IGNORECASE)
-_KEPT_MARKS = ((re.compile(r"-"), "/"), (re.compile(r"circa"), "~"), (re.compile(r"\ds\b"), "X"))
 _APOSTROPHE_DECADE_RE = re.compile(r"(\d{4})['\u2019]s")
 _YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
 _LETTER_DASH_RE = re.compile(r"(?<=[^\W\d_])\s*-\s*|\s*-\s*(?=[^\W\d_])")
@@ -179,9 +178,8 @@ def _ask_library(text: str) -> Optional[str]:
     years = {side[:4].replace("X", "0") for side in answer.split("/")}
     if set(_YEAR4_RE.findall(text)) != years:
         return None
-    for typed, kept in _KEPT_MARKS:  # a mark the library drops would make the date look certain
-        if typed.search(text) and kept not in answer:
-            return None
+    if "-" in text and "/" not in answer:  # a lone dash the library drops would make the date look certain
+        return None
     return answer
 
 
