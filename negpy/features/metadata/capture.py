@@ -154,8 +154,8 @@ def _parse_exact(text: str) -> Optional[CaptureDate]:
     return CaptureDate(normalized, precision, _normalize_offset(tz) if tz and hour else "")
 
 
-def _words(text: str) -> set[str]:
-    return {word.casefold() for word in re.findall(r"[^\W\d_]+", text)}
+def _words(text: str) -> list[str]:
+    return [word.casefold() for word in re.findall(r"[^\W\d_]+", text)]
 
 
 def _prepare(text: str) -> Optional[str]:
@@ -166,8 +166,10 @@ def _prepare(text: str) -> Optional[str]:
     tidy = _WORD_YEAR_RE.sub(r"\1 \2", tidy.replace(",", " "))  # a comma would make the library read a list and drop the rest
     tidy = _CIRCA_RE.sub("circa", _LETTER_DASH_RE.sub(" - ", tidy))
     tidy = re.sub(r"\s+", " ", tidy).strip()
-    words = _words(tidy)
+    words = set(_words(tidy))
     if not words <= _WORDS or re.search(r"\d\d00s", tidy):
+        return None
+    if any(sum(word in _MONTH_OR_SEASON_WORDS for word in _words(part)) > 1 for part in tidy.split(" - ")):  # the library drops one
         return None
     if not words & _MONTH_WORDS and any(len(number) != 4 for number in re.findall(r"\d+", tidy)):
         return None
@@ -229,7 +231,7 @@ def _from_library(text: str) -> CaptureDate | str:
     if sep and not _YEAR4_RE.search(left) and _YEAR4_RE.search(right):
         year = int(_YEAR4_RE.findall(right)[-1])  # R5: the start takes the end's year, else the year before
         candidates = [f"{left} {year} - {right}"]
-        if _words(right) & _MONTH_OR_SEASON_WORDS:
+        if set(_words(right)) & _MONTH_OR_SEASON_WORDS:
             candidates.append(f"{left} {year - 1} - {right}")
     for index, candidate in enumerate(candidates):
         answer = _ask_library(candidate)
