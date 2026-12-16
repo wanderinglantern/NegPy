@@ -651,7 +651,7 @@ Details about how you took and developed the picture: camera, lens, film and pro
 <!-- panel:metadata_capture -->
 ### Capture
 
-*   **Date**: when you took the picture, as `1998`, `1998-07`, `1998-07-14` or `1998-07-14 16:30`.
+*   **Date**: when you took the picture, as `1998`, `1998-07`, `1998-07-14` or `1998-07-14 16:30`. The field then shows it as text, for example `Jul 14, 1998`. For an approximate date, type `circa 1998`, `Summer 1998`, `1998 - 1999` or `1990s`. Seasons are northern: summer is June to August. Type month and season names in English.
 *   **Place**: the pin button opens a map. You can also paste coordinates or a map link. The map uses OpenStreetMap.
 
 <!-- panel:metadata_process -->

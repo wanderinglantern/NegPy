@@ -29,6 +29,7 @@ from negpy.desktop.view.styles.templates import (
     wrap_tooltip,
 )
 from negpy.desktop.view.styles.theme import THEME
+from negpy.desktop.view.widgets.capture_date_entry import capture_date_entry, show_capture_date
 from negpy.desktop.view.widgets.segmented_choice import SegmentedChoice
 from negpy.desktop.view.widgets.dialog_geometry import remember_dialog_geometry
 from negpy.desktop.view.widgets.granular_settings_dialog import build_scope_row
@@ -37,11 +38,10 @@ from negpy.desktop.view.widgets.searchable_gear_combo import SearchableGearCombo
 from negpy.desktop.view.widgets.step_combo import StepCombo
 from negpy.domain.models import WorkspaceConfig
 from negpy.features.metadata.capture import (
-    CAPTURE_DATE_HINT,
     DEV_TIME_HINT,
+    capture_date_from_entry,
     format_dev_time,
     format_temperature,
-    parse_capture_date,
     parse_coords,
     parse_dev_time,
     parse_temperature,
@@ -233,12 +233,21 @@ class RollSettingsDialog(QDialog):
         self._set_meta("Analog Gear", format=value)
 
     def _build_capture_date_group(self) -> QWidget:
-        self.capture_date_edit = QLineEdit()
-        self.capture_date_edit.setPlaceholderText(tr(CAPTURE_DATE_HINT))
-        self.capture_date_edit.setText(self._meta.capture_date)
-        self.capture_date_edit.setToolTip(wrap_tooltip(tr("When the frames were taken: a year, a month, a date, or a date and time.")))
+        body = QWidget()
+        col = QVBoxLayout(body)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(THEME.space_md)
+        self.capture_date_edit, self.capture_date_error = capture_date_entry(lambda: self._meta.capture_date)
+        show_capture_date(self.capture_date_edit, self.capture_date_error, self._meta.capture_date)
+        self.capture_date_edit.setToolTip(
+            wrap_tooltip(
+                tr("When the frames were taken: an exact date, or an approximate one such as a season, a span of years or circa 1998.")
+            )
+        )
         self.capture_date_edit.textEdited.connect(lambda _t: self._checks["Capture Date"].setChecked(True))
-        return self._group("Capture Date", self.capture_date_edit)
+        col.addWidget(self.capture_date_edit)
+        col.addWidget(self.capture_date_error)
+        return self._group("Capture Date", body)
 
     def _build_place_group(self) -> QWidget:
         body = QWidget()
@@ -443,7 +452,7 @@ class RollSettingsDialog(QDialog):
         self.format_combo.setCurrentIndex(max(0, self.format_combo.findData(format_label(m.format))))
         self.format_other_edit.setText(m.format_other)
         self.format_other_edit.setVisible(m.format == "Other")
-        self.capture_date_edit.setText(m.capture_date)
+        show_capture_date(self.capture_date_edit, self.capture_date_error, m.capture_date)
         self.place_edit.setText(place_summary(m.location_city, m.location_state, m.location_country, m.gps_latitude, m.gps_longitude))
         self.process_combo.set_selected_id(m.process_id or "")
         self.developer_edit.setText(m.developer)
@@ -479,9 +488,7 @@ class RollSettingsDialog(QDialog):
         """Snapshot the scratch metadata, parsing free-text fields the same way the
         Metadata panel does at persist time: unreadable text keeps the stored value,
         blank clears it."""
-        date_text = self.capture_date_edit.text().strip()
-        parsed_date = parse_capture_date(date_text)
-        capture_date = parsed_date.xmp_text() if parsed_date else ("" if not date_text else self._meta.capture_date)
+        capture_date = capture_date_from_entry(self.capture_date_edit.text(), self._meta.capture_date)
 
         time_text = self.dev_time_edit.text().strip()
         process_time_seconds = None

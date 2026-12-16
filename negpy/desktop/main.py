@@ -288,6 +288,7 @@ def main() -> None:
         configure(str(repo.get_global_setting("ui_language", "system") or "system"))
 
         # Load the catalog before UI modules construct their static labels.
+        from negpy.desktop import month_names
         from negpy.desktop.controller import AppController
         from negpy.desktop.session import DesktopSessionManager
         from negpy.desktop.view.main_window import MainWindow
@@ -336,6 +337,7 @@ def main() -> None:
         qInstallMessageHandler(_filter_qt_messages)
         app = QApplication(sys.argv)
         install_qt_translations(app)
+        month_names.install()
         app.setApplicationName("NegPy")
         app.setStyle(_AppStyle("Fusion"))
         app.installEventFilter(AppEventFilter(app))

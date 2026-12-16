@@ -46,12 +46,12 @@ from negpy.desktop.view.widgets.description_fields_dialog import DescriptionFiel
 from negpy.desktop.view.widgets.gear_catalog_dialog import resolve_other_gear_pick
 from negpy.desktop.view.widgets.location_picker_dialog import LocationPickerDialog
 from negpy.desktop.view.widgets.searchable_gear_combo import SearchableGearCombo
+from negpy.desktop.view.widgets.capture_date_entry import capture_date_entry, show_capture_date
 from negpy.features.metadata.capture import (
-    CAPTURE_DATE_HINT,
     DEV_TIME_HINT,
+    capture_date_from_entry,
     format_dev_time,
     format_temperature,
-    parse_capture_date,
     parse_coords,
     parse_dev_time,
     parse_temperature,
@@ -156,11 +156,13 @@ class MetadataSidebar(BaseSidebar):
         self.gear_section = self._card(tr("Analog Gear"), "gear", gear_body, "fa5s.camera-retro")
 
         cap_body, cap = self._card_body()
-        self.capture_date_edit = QLineEdit()
-        self.capture_date_edit.setPlaceholderText(tr(CAPTURE_DATE_HINT))
-        self.capture_date_edit.setText(conf.capture_date)
-        self.capture_date_edit.setToolTip(tr("When the picture was taken: a year, a month, a date, or a date and time."))
+        self.capture_date_edit, self.capture_date_error = capture_date_entry(lambda: self.state.config.metadata.capture_date)
+        show_capture_date(self.capture_date_edit, self.capture_date_error, conf.capture_date)
+        self.capture_date_edit.setToolTip(
+            tr("When the picture was taken: an exact date, or an approximate one such as a season, a span of years or circa 1998.")
+        )
         cap.addLayout(field_row(tr("Date"), self.capture_date_edit))
+        cap.addWidget(self.capture_date_error)
 
         place_row = QHBoxLayout()
         place_row.setSpacing(THEME.space_sm)
@@ -566,7 +568,7 @@ class MetadataSidebar(BaseSidebar):
         self.lens_combo.selection_changed.connect(self._on_gear_changed)
         self.film_stock_combo.selection_changed.connect(self._on_gear_changed)
 
-        self.capture_date_edit.textChanged.connect(self._on_capture_date_changed)
+        self.capture_date_edit.textChanged.connect(self._mark_dirty)
         self.place_edit.editingFinished.connect(self._on_place_edited)
         self.place_map_btn.clicked.connect(self._open_location_picker)
         self.place_clear_btn.clicked.connect(self._on_place_clear)
@@ -864,11 +866,6 @@ class MetadataSidebar(BaseSidebar):
     def _schedule_preview(self) -> None:
         self.preview_timer.start()
 
-    def _on_capture_date_changed(self, text: str) -> None:
-        valid = not text.strip() or parse_capture_date(text) is not None
-        self.capture_date_edit.setStyleSheet("" if valid else f"border: 1px solid {THEME.error};")
-        self._mark_dirty()
-
     def _source_exif(self) -> Optional[dict]:
         current_hash = self.state.current_file_hash
         if current_hash and current_hash in self.state.source_exif:
@@ -972,9 +969,7 @@ class MetadataSidebar(BaseSidebar):
             except ValueError:
                 capture_frame = self.state.config.metadata.capture_frame
 
-        date_text = self.capture_date_edit.text().strip()
-        parsed_date = parse_capture_date(date_text)
-        capture_date = parsed_date.xmp_text() if parsed_date else ("" if not date_text else self.state.config.metadata.capture_date)
+        capture_date = capture_date_from_entry(self.capture_date_edit.text(), self.state.config.metadata.capture_date)
 
         before = self.state.config
         self.update_config_section(
@@ -1020,8 +1015,7 @@ class MetadataSidebar(BaseSidebar):
             self.format_combo.setCurrentIndex(max(0, self.format_combo.findData(format_label(conf.format))))
             self.format_other_edit.setText(conf.format_other)
             self.format_other_edit.setVisible(conf.format == "Other")
-            self.capture_date_edit.setText(conf.capture_date)
-            self.capture_date_edit.setStyleSheet("")
+            show_capture_date(self.capture_date_edit, self.capture_date_error, conf.capture_date)
             self.place_edit.setText(self._place_text())
             self.developer_edit.setText(conf.developer)
             self.dilution_edit.setText(conf.process_dilution)
@@ -1103,11 +1097,9 @@ class MetadataSidebar(BaseSidebar):
         else:
             exposure_override = conf.exposure_override
 
-        parsed_date = parse_capture_date(self.capture_date_edit.text())
-
         return replace(
             conf,
-            capture_date=parsed_date.xmp_text() if parsed_date else "",
+            capture_date=capture_date_from_entry(self.capture_date_edit.text(), conf.capture_date),
             camera_id=self.camera_combo.selected_id(),
             lens_id=self.lens_combo.selected_id(),
             film_stock_id=self.film_stock_combo.selected_id(),

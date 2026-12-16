@@ -647,10 +647,10 @@ I dettagli su come hai scattato e sviluppato l'immagine: fotocamera, obiettivo, 
 *   **Cancella**: svuota tutti e tre.
 *   **Deduci dal nome della cartella**: compila i campi vuoti (fotocamera, pellicola, ISO, data) dal nome della cartella.
 
-<!-- panel:metadata_capture src:a84922a9 -->
+<!-- panel:metadata_capture src:69366d2e -->
 ### Ripresa
 
-*   **Data**: quando hai scattato l'immagine, come `1998`, `1998-07`, `1998-07-14` o `1998-07-14 16:30`.
+*   **Data**: quando hai scattato l'immagine, come `1998`, `1998-07`, `1998-07-14` o `1998-07-14 16:30`. Il campo poi la mostra come testo, per esempio `lug 14, 1998`. Per una data approssimativa, digita `circa 1998`, `Summer 1998`, `1998 - 1999` o `1990s`. Le stagioni sono quelle dell'emisfero nord: l'estate va da giugno ad agosto. Digita i nomi dei mesi e delle stagioni in inglese.
 *   **Luogo**: il pulsante del segnaposto apre una mappa. Puoi anche incollare coordinate o un link di mappa. La mappa usa OpenStreetMap.
 
 <!-- panel:metadata_process src:9dd71862 -->
