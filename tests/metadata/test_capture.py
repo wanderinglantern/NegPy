@@ -5,6 +5,10 @@ import pytest
 
 from negpy.features.metadata.exif_read import gps_decimal
 from negpy.features.metadata.capture import (
+    CAPTURE_DATE_ERROR,
+    CAPTURE_SPAN_ERROR,
+    PRECISIONS,
+    capture_date_problem,
     deg2tile,
     exif_gps_rationals,
     format_coords,
@@ -168,3 +172,150 @@ class TestGpsDecimal:
         lat = gps_decimal(rationals[piexif.GPSIFD.GPSLatitude], rationals[piexif.GPSIFD.GPSLatitudeRef])
         lon = gps_decimal(rationals[piexif.GPSIFD.GPSLongitude], rationals[piexif.GPSIFD.GPSLongitudeRef])
         assert (lat, lon) == pytest.approx((35.6762, -139.6503), abs=1e-4)
+
+
+APPROX = [  # typed, stored, start
+    ("circa 1998", "1998~", "1998"),
+    ("c. 1998", "1998~", "1998"),
+    ("ca 1998", "1998~", "1998"),
+    ("approximately 1998", "1998~", "1998"),
+    ("CIRCA  1998", "1998~", "1998"),
+    ("circa June 1998", "1998-06~", "1998-06"),
+    ("Spring 1998", "1998-21", "1998-03"),
+    ("Summer 1998", "1998-22", "1998-06"),
+    ("summer 1998", "1998-22", "1998-06"),
+    ("Fall 1998", "1998-23", "1998-09"),
+    ("Autumn 1998", "1998-23", "1998-09"),
+    ("Winter 1998", "1998-24", "1998-12"),
+    ("1998 - 1999", "1998/1999", "1998"),
+    ("1998 \u2013 1999", "1998/1999", "1998"),
+    ("1998\u20131999", "1998/1999", "1998"),
+    ("1998-1999", "1998/1999", "1998"),
+    ("Jun - Aug 1998", "1998-06/1998-08", "1998-06"),
+    ("Jun \u2013 Aug 1998", "1998-06/1998-08", "1998-06"),
+    ("Jun-Aug 1998", "1998-06/1998-08", "1998-06"),
+    ("June 1998 - August 1998", "1998-06/1998-08", "1998-06"),
+    ("Summer \u2013 Fall 1998", "1998-22/1998-23", "1998-06"),
+    ("Fall 1998 - Spring 1999", "1998-23/1999-21", "1998-09"),
+    ("Winter 1998 \u2013 Spring 1999", "1998-24/1999-21", "1998-12"),
+    ("Nov 1998 - Feb 1999", "1998-11/1999-02", "1998-11"),
+    ("Dec - Feb 1999", "1998-12/1999-02", "1998-12"),
+    ("Dec \u2013 Feb 1999", "1998-12/1999-02", "1998-12"),  # C5
+    ("Nov - Jan 1999", "1998-11/1999-01", "1998-11"),
+    ("Winter \u2013 Spring 1999", "1998-24/1999-21", "1998-12"),
+    ("Fall - Winter 1998", "1998-23/1998-24", "1998-09"),
+    ("1990s", "199X", "1990"),
+    ("circa 1990s", "199X~", "1990"),
+    ("1998~", "1998~", "1998"),
+    ("1998-22", "1998-22", "1998-06"),
+    ("1998/1999", "1998/1999", "1998"),
+    ("199X", "199X", "1990"),
+    ("1998-06-14/1998-06-20", "1998-06-14/1998-06-20", "1998-06-14"),
+]
+
+FIRST_DAY = [  # stored, exif_text, created_text, compact, year, sort_text
+    ("1998~", "1998:01:01 00:00:00", "1998-01-01", "19980101", 1998, "1998"),
+    ("1998-22", "1998:06:01 00:00:00", "1998-06-01", "19980601", 1998, "1998-06"),
+    ("1998-24/1999-21", "1998:12:01 00:00:00", "1998-12-01", "19981201", 1998, "1998-12"),
+    ("1998-06/1998-08", "1998:06:01 00:00:00", "1998-06-01", "19980601", 1998, "1998-06"),
+    ("199X", "1990:01:01 00:00:00", "1990-01-01", "19900101", 1990, "1990"),
+    ("1998-06-14/1998-06-20", "1998:06:14 00:00:00", "1998-06-14", "19980614", 1998, "1998-06-14"),
+]
+
+UNREADABLE = [
+    "Sumer 1998",
+    "early 1990s",
+    "Juni 1998",
+    "Xmas 1998",
+    "summer 98",
+    "98",
+    "1998 - 99",
+    "Summer",
+    "hello",
+    "1998?",
+    "1800s",
+    "before 1998",
+    "6/14/1998",
+    "1998-07-14 25:00",
+    "1700~",
+    "3200/3201",
+    "Jun 14, 1998 - Jun 20, 1998",
+    "Summer 1998 - Fall",
+    "Jul 1998 16:30",
+    "Summer 1998 16:30",
+    "Jul 14, 1998 25:00",
+]
+
+REVERSED = ["1999 - 1998", "Aug 1998 - Jun 1998", "Jun - Jun 1998", "1998 - 1998", "1999/1998", "1998-23/1998-22"]
+
+
+class TestApproximateDates:
+    @pytest.mark.parametrize("typed, stored, start", APPROX)
+    def test_typed_forms_store_edtf(self, typed, stored, start):
+        parsed = parse_capture_date(typed)
+        assert parsed is not None
+        assert parsed.text == stored
+        assert parsed.start == start
+        assert parsed.precision == "approximate"
+        assert parsed.tz_offset == ""
+        assert parsed.xmp_text() == stored
+        again = parse_capture_date(stored)
+        assert again is not None and again.text == stored
+
+    @pytest.mark.parametrize(
+        "typed, text, precision",
+        [
+            ("June 1998", "1998-06", "month"),
+            ("14 June 1998", "1998-06-14", "day"),
+            ("Jun 14, 1998", "1998-06-14", "day"),
+            ("Jul 1998", "1998-07", "month"),
+            ("Jul 4, 1998 16:30", "1998-07-04 16:30", "minute"),
+            ("Jul 14, 1998 16:30:05", "1998-07-14 16:30:05", "second"),
+        ],
+    )
+    def test_library_reads_exact_text(self, typed, text, precision):
+        parsed = parse_capture_date(typed)
+        assert parsed is not None
+        assert (parsed.text, parsed.precision, parsed.start) == (text, precision, "")
+
+    def test_library_reads_an_offset(self):
+        parsed = parse_capture_date("Jul 14, 1998 16:30+02:00")
+        assert parsed is not None
+        assert (parsed.text, parsed.tz_offset) == ("1998-07-14 16:30", "+02:00")
+
+    @pytest.mark.parametrize("stored, exif, created, compact, year, sort", FIRST_DAY)
+    def test_first_day_of_each_form(self, stored, exif, created, compact, year, sort):
+        parsed = parse_capture_date(stored)
+        assert parsed is not None
+        assert parsed.exif_text() == exif
+        assert parsed.created_text() == created
+        assert parsed.compact() == compact
+        assert parsed.year == year
+        assert parsed.sort_text() == sort
+
+    @pytest.mark.parametrize(
+        "text",
+        ["1998", "1998-07", "1998-07-14", "1998-07-14 16:30", "1998-07-14 16:30:05", "1998-07-14 16:30+02:00"],
+    )
+    def test_exact_forms_are_unchanged(self, text):
+        parsed = parse_capture_date(text)
+        assert parsed is not None
+        assert f"{parsed.text}{parsed.tz_offset}" == text
+        assert parsed.start == ""
+        assert parsed.created_text() == parsed.xmp_text()
+        assert parsed.sort_text() == parsed.text
+        assert parsed.precision in PRECISIONS[:5]
+
+    @pytest.mark.parametrize("text", UNREADABLE)
+    def test_unreadable_text_names_the_problem(self, text):
+        assert parse_capture_date(text) is None
+        assert capture_date_problem(text) == CAPTURE_DATE_ERROR
+
+    @pytest.mark.parametrize("text", REVERSED)
+    def test_a_span_must_end_after_it_starts(self, text):
+        assert parse_capture_date(text) is None
+        assert capture_date_problem(text) == CAPTURE_SPAN_ERROR
+
+    @pytest.mark.parametrize("text", ["", "   "])
+    def test_blank_has_no_problem(self, text):
+        assert capture_date_problem(text) == ""

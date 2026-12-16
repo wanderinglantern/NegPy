@@ -7,13 +7,16 @@ import math
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from typing import Optional
 
 import piexif
 
-PRECISIONS = ("year", "month", "day", "minute", "second")
+PRECISIONS = ("year", "month", "day", "minute", "second", "approximate")
 
-CAPTURE_DATE_HINT = mark("YYYY, YYYY-MM, YYYY-MM-DD or YYYY-MM-DD HH:MM")
+CAPTURE_DATE_HINT = mark("1998-07-14, Summer 1998, circa 1998 or 1998 - 1999")
+CAPTURE_DATE_ERROR = mark("NegPy cannot read this date. Type it like 1998-07-14, Jul 1998, Summer 1998, circa 1998 or 1998 - 1999.")
+CAPTURE_SPAN_ERROR = mark("This span ends before it starts. Type the earlier date first.")
 
 _DATE_RE = re.compile(
     r"^(?P<y>\d{4})"
@@ -27,18 +30,39 @@ _DATE_RE = re.compile(
 _MIN_YEAR = 1800
 _MAX_YEAR = 2999
 
+_POINT = r"\d{4}(?:-(?:0[1-9]|1[0-2])(?:-[0-3]\d)?)?"  # year, month or day
+_SEASON = r"\d{4}-2[1-4]"  # 21 spring, 22 summer, 23 fall, 24 winter
+_SIDE = rf"(?:{_SEASON}|{_POINT}~?)"
+_APPROX_RE = re.compile(rf"^(?:\d{{3}}X~?|{_SEASON}|{_POINT}~|{_SIDE}/{_SIDE})$")
+
+_MONTH_NAMES = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)  # fmt: skip
+_SEASON_START_MONTH = {"21": 3, "22": 6, "23": 9, "24": 12}  # meteorological, northern
+_WORDS = frozenset(
+    {name.casefold() for name in _MONTH_NAMES}
+    | {name[:3].casefold() for name in _MONTH_NAMES}
+    | {"sept", "spring", "summer", "fall", "autumn", "winter"}
+    | {"circa", "c", "ca", "about", "around", "approx", "approximately", "s"}
+)
+_YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
+_LETTER_DASH_RE = re.compile(r"(?<=[^\W\d_])\s*-\s*|\s*-\s*(?=[^\W\d_])")
+_TIME_RE = re.compile(r"^(?P<date>.*?\S)\s+(?P<time>\d{1,2}:\d{2}(?::\d{2})?\s*(?:Z|[+-]\d{2}:?\d{2})?)$")
+
 
 @dataclass(frozen=True)
 class CaptureDate:
-    """A capture instant known only to some precision. `text` is ISO-8601, truncated."""
+    """A capture instant known only to some precision. `text` is ISO-8601 truncated, or approximate EDTF."""
 
     text: str
     precision: str
     tz_offset: str = ""
+    start: str = ""  # approximate only: the first point, as truncated ISO
 
     @property
     def year(self) -> int:
-        return int(self.text[:4])
+        return int((self.start or self.text)[:4])
 
     def xmp_text(self) -> str:
         return f"{self.text}{self.tz_offset}"
@@ -52,11 +76,22 @@ class CaptureDate:
         y, mo, d, _h, _mi, _s = _parts(self)
         return f"{y:04d}{mo:02d}{d:02d}"
 
+    def created_text(self) -> str:
+        """The XMP DateCreated: the stored text, or for an approximate date its first day."""
+        if not self.start:
+            return self.xmp_text()
+        y, mo, d, _h, _mi, _s = _parts(self)
+        return f"{y:04d}-{mo:02d}-{d:02d}"
+
+    def sort_text(self) -> str:
+        return self.start or self.text
+
 
 def _parts(cd: CaptureDate) -> tuple[int, int, int, int, int, int]:
-    m = _DATE_RE.match(cd.text)
+    text = cd.start or cd.text
+    m = _DATE_RE.match(text)
     if m is None:
-        return int(cd.text[:4]), 1, 1, 0, 0, 0
+        return int(text[:4]), 1, 1, 0, 0, 0
 
     def num(key: str, default: int) -> int:
         raw = m.group(key)
@@ -72,7 +107,7 @@ def _normalize_offset(raw: str) -> str:
     return f"{body[:3]}:{body[3:]}"
 
 
-def parse_capture_date(text: str) -> Optional[CaptureDate]:
+def _parse_exact(text: str) -> Optional[CaptureDate]:
     """A CaptureDate from a truncated ISO-8601 string, or None when it is not a real instant."""
     cleaned = text.strip().replace("/", "-")
     if not cleaned:
@@ -118,6 +153,127 @@ def parse_capture_date(text: str) -> Optional[CaptureDate]:
 
     tz = m.group("tz")
     return CaptureDate(normalized, precision, _normalize_offset(tz) if tz and hour else "")
+
+
+def _prepare(text: str) -> Optional[str]:
+    """R3, R4: tidy dashes and spaces, and refuse any word the library would drop or guess."""
+    tidy = _LETTER_DASH_RE.sub(" - ", text.replace("\u2013", "-").replace("\u2014", "-"))
+    tidy = re.sub(r"\s+", " ", tidy).strip()
+    if any(word.casefold() not in _WORDS for word in re.findall(r"[^\W\d_]+", tidy)):
+        return None
+    return tidy
+
+
+def _ask_library(text: str) -> Optional[str]:
+    """R2, R6: the library's EDTF for text it must read in full, else None."""
+    if "/" in text:
+        return None
+    from edtf import text_to_edtf
+
+    answer = text_to_edtf(text)
+    if not answer:
+        return None
+    years = {side[:4].replace("X", "0") for side in answer.split("/")}
+    if set(_YEAR4_RE.findall(text)) != years or (" - " in text and "/" not in answer):
+        return None
+    return answer
+
+
+def _first_days(edtf: str) -> Optional[list[tuple[int, int, int]]]:
+    """The first day of each side of an approximate EDTF text, or None when the library cannot read a side."""
+    from edtf import parse_edtf
+
+    days = []
+    for side in edtf.split("/"):
+        try:
+            day = parse_edtf(side).lower_strict()
+        except Exception:  # noqa: BLE001 - the library raises pyparsing and ValueError types
+            return None
+        days.append((day.tm_year, day.tm_mon, day.tm_mday))
+    return days
+
+
+def _start_text(side: str) -> str:
+    """The first point of one side as truncated ISO."""
+    side = side.rstrip("~")
+    if side.endswith("X"):
+        return side[:3] + "0"
+    if re.search(r"-2[1-4]$", side):
+        return f"{side[:4]}-{_SEASON_START_MONTH[side[-2:]]:02d}"
+    return side
+
+
+def _build_approximate(edtf: str) -> CaptureDate | str:
+    """R7: an approximate CaptureDate, or the problem to show."""
+    days = _first_days(edtf)
+    if days is None or any(not _MIN_YEAR <= day[0] <= _MAX_YEAR for day in days):
+        return CAPTURE_DATE_ERROR
+    if len(days) == 2 and days[1] <= days[0]:
+        return CAPTURE_SPAN_ERROR
+    return CaptureDate(edtf, "approximate", "", _start_text(edtf.split("/")[0]))
+
+
+def _from_library(text: str) -> CaptureDate | str:
+    """R3 to R7 for typed words: an exact or approximate CaptureDate, or the problem to show."""
+    prepared = _prepare(text)
+    if prepared is None:
+        return CAPTURE_DATE_ERROR
+    left, sep, right = prepared.partition(" - ")
+    candidates = [prepared]
+    if sep and not _YEAR4_RE.search(left) and _YEAR4_RE.search(right):
+        year = int(_YEAR4_RE.findall(right)[-1])  # R5: the start takes the end's year, else the year before
+        candidates = [f"{left} {year} - {right}", f"{left} {year - 1} - {right}"]
+    for index, candidate in enumerate(candidates):
+        answer = _ask_library(candidate)
+        if answer is None:
+            return CAPTURE_DATE_ERROR
+        if not _APPROX_RE.match(answer):
+            return _parse_exact(answer) or CAPTURE_DATE_ERROR
+        days = _first_days(answer)
+        if index == 0 and len(candidates) == 2 and days is not None and len(days) == 2 and days[0] > days[1]:
+            continue
+        return _build_approximate(answer)
+    return CAPTURE_DATE_ERROR
+
+
+def _day_from_words(text: str) -> Optional[str]:
+    """R8: the ISO day a typed date part names, or None when it is not exactly one day."""
+    prepared = _prepare(text)
+    answer = _ask_library(prepared) if prepared is not None else None
+    parsed = _parse_exact(answer) if answer else None
+    return parsed.text if parsed is not None and parsed.precision == "day" else None
+
+
+def _read(text: str) -> CaptureDate | str | None:
+    """The CaptureDate for typed text, the problem text when unreadable, None when blank."""
+    cleaned = text.strip()
+    if not cleaned:
+        return None
+    exact = _parse_exact(cleaned)
+    if exact is not None:
+        return exact
+    if _APPROX_RE.match(cleaned):
+        return _build_approximate(cleaned)
+    timed = _TIME_RE.match(cleaned)
+    if timed is not None:
+        day = _day_from_words(timed.group("date"))
+        return (_parse_exact(f"{day} {timed.group('time')}") if day else None) or CAPTURE_DATE_ERROR
+    if "/" in cleaned or ":" in cleaned:
+        return CAPTURE_DATE_ERROR
+    return _from_library(cleaned)
+
+
+@lru_cache(maxsize=4096)
+def parse_capture_date(text: str) -> Optional[CaptureDate]:
+    """A CaptureDate from typed text, or None when blank or unreadable."""
+    result = _read(text)
+    return result if isinstance(result, CaptureDate) else None
+
+
+def capture_date_problem(text: str) -> str:
+    """The message for unreadable text; empty when the text is blank or readable."""
+    result = _read(text)
+    return result if isinstance(result, str) else ""
 
 
 _OSM_HASH_RE = re.compile(r"map=\d+(?:\.\d+)?/(-?\d+(?:\.\d+)?)/(-?\d+(?:\.\d+)?)")

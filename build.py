@@ -50,6 +50,7 @@ params = [
     "--hidden-import=tifffile",
     "--hidden-import=imagecodecs",
     "--hidden-import=jinja2",
+    "--hidden-import=edtf",
     "--hidden-import=PyQt6",
     "--hidden-import=qtawesome",
     # Scanner support: bundle the python-sane C extension but NOT libsane.so.1.

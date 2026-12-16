@@ -148,7 +148,7 @@ class MetadataConfig:
     process_temperature_c: Optional[float] = None
     scanning: str = ""
 
-    # Original capture instant, ISO-8601 truncated to the precision the user knows.
+    # Original capture instant: ISO-8601 truncated to the precision the user knows, or one approximate EDTF form.
     capture_date: str = ""
 
     # Capture place: WGS-84 position and the place names for it.
