@@ -311,3 +311,15 @@ def test_applying_or_switching_to_the_same_stored_value_still_shows_the_text_for
     _persist(sidebar)
     sidebar._on_file_selected("frame.dng")
     assert sidebar.capture_date_edit.text() == "Jul 14, 1998"
+
+
+def test_leaving_the_field_keeps_unreadable_text_and_its_error(sidebar) -> None:
+    _set_metadata(sidebar, capture_date="1998-07")
+    sidebar.sync_ui()
+    _focus(sidebar)
+    sidebar.capture_date_edit.setText("Sumer 1998")
+    _persist(sidebar)
+    sidebar.capture_date_edit.editingFinished.emit()
+    assert sidebar.capture_date_edit.text() == "Sumer 1998"
+    assert sidebar.capture_date_error.isVisibleTo(sidebar)
+    assert sidebar.state.config.metadata.capture_date == "1998-07"

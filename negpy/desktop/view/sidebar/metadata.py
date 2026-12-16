@@ -50,6 +50,7 @@ from negpy.desktop.view.widgets.capture_date_entry import capture_date_entry, sh
 from negpy.features.metadata.capture import (
     DEV_TIME_HINT,
     capture_date_from_entry,
+    capture_entry_problem,
     format_dev_time,
     format_temperature,
     parse_coords,
@@ -1013,7 +1014,8 @@ class MetadataSidebar(BaseSidebar):
         )
 
     def _show_date_text(self) -> None:
-        if self._dirty:
+        stored = self.state.config.metadata.capture_date
+        if self._dirty or capture_entry_problem(self.capture_date_edit.text(), stored):
             return
         self.capture_date_edit.blockSignals(True)
         try:
