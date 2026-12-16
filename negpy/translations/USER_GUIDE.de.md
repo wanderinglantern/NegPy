@@ -441,10 +441,10 @@ Klicke mit der rechten Maustaste auf eine Hälfte für **Teilung für dieses Bil
 *   **Leeren**: leert alle drei.
 *   **Aus Ordnernamen ableiten**: füllt leere Felder (Kamera, Film, ISO, Datum) aus dem Ordnernamen.
 
-<!-- panel:metadata_capture src:69366d2e -->
+<!-- panel:metadata_capture src:062e0691 -->
 ### Aufnahme
 
-*   **Datum**: wann du das Bild aufgenommen hast, als `1998`, `1998-07`, `1998-07-14` oder `1998-07-14 16:30`. Das Feld zeigt es danach als Text, zum Beispiel `Jul 14, 1998`. Für ein ungefähres Datum gib `circa 1998`, `Summer 1998`, `1998 - 1999` oder `1990s` ein. Die Jahreszeiten gelten für die Nordhalbkugel: Sommer ist Juni bis August. Gib Monats- und Jahreszeitennamen auf Englisch ein.
+*   **Datum**: wann du das Bild aufgenommen hast, als `1998`, `1998-07`, `1998-07-14` oder `1998-07-14 16:30`. Das Feld zeigt es danach als Text, zum Beispiel `Jul 14, 1998`. Für ein ungefähres Datum gib `circa 1998`, `Summer 1998`, `1998 - 1999` oder `1990s` ein. Die Jahreszeiten gelten für die Nordhalbkugel: Sommer ist Juni bis August. Der Winter beginnt im Dezember des Jahres, das du eingibst. Gib Monats- und Jahreszeitennamen auf Englisch ein.
 *   **Ort**: die Pin-Schaltfläche öffnet eine Karte. Du kannst auch Koordinaten oder einen Kartenlink einfügen. Die Karte nutzt OpenStreetMap.
 
 <!-- panel:metadata_process src:9dd71862 -->
