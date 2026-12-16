@@ -232,7 +232,7 @@ def _words(text: str) -> list[str]:
 
 
 def _prepare(text: str) -> Optional[str]:
-    """R3, R4: tidy the text, and refuse any word or number the library would drop or guess."""
+    """Tidy the text. Refuse any word or number the library would drop or guess."""
     tidy = _APOSTROPHE_DECADE_RE.sub(r"\1s", text.replace("\u2013", "-").replace("\u2014", "-"))
     if re.search(r"_|[^\w\s.,'\u2019-]", tidy):  # the library drops any other symbol
         return None
@@ -250,7 +250,7 @@ def _prepare(text: str) -> Optional[str]:
 
 
 def _ask_library(text: str) -> Optional[str]:
-    """R6: the library's EDTF for text it must read in full, else None."""
+    """The library's EDTF for text it must read in full, else None."""
     from edtf import text_to_edtf
 
     answer = text_to_edtf(text)
@@ -289,7 +289,7 @@ def _point(day: tuple[int, int, int], side: str) -> str:
 
 
 def _build_approximate(edtf: str) -> CaptureDate | str:
-    """R7: an approximate CaptureDate, or the problem to show."""
+    """An approximate CaptureDate, or the problem to show."""
     days = _first_days(edtf)
     if days is None or any(not _MIN_YEAR <= day[0] <= _MAX_YEAR for day in days):
         return CAPTURE_DATE_ERROR
@@ -300,14 +300,14 @@ def _build_approximate(edtf: str) -> CaptureDate | str:
 
 
 def _from_library(text: str) -> CaptureDate | str:
-    """R3 to R7 for typed words: an exact or approximate CaptureDate, or the problem to show."""
+    """An exact or approximate CaptureDate for typed words, or the problem to show."""
     prepared = _prepare(text)
     if prepared is None:
         return CAPTURE_DATE_ERROR
     left, sep, right = prepared.partition(" - ")
     candidates = [prepared]
     if sep and not _YEAR4_RE.search(left) and _YEAR4_RE.search(right):
-        year = int(_YEAR4_RE.findall(right)[-1])  # R5: the start takes the end's year, else the year before
+        year = int(_YEAR4_RE.findall(right)[-1])  # the start takes the end's year, else the year before
         candidates = [f"{left} {year} - {right}"]
         if set(_words(right)) & _MONTH_OR_SEASON_WORDS:
             candidates.append(f"{left} {year - 1} - {right}")
@@ -325,7 +325,7 @@ def _from_library(text: str) -> CaptureDate | str:
 
 
 def _day_from_words(text: str) -> Optional[str]:
-    """R8: the ISO text a typed date part names. Today's parser then refuses the time unless it is a day."""
+    """The ISO text a typed date part names. A time follows only a day, so any other part is refused."""
     prepared = _prepare(text)
     answer = _ask_library(prepared) if prepared is not None else None
     parsed = _parse_exact(answer) if answer else None
@@ -372,7 +372,7 @@ def capture_date_text(stored: str, *, date_only: bool = False) -> str:
 
 
 def capture_date_from_entry(typed: str, stored: str) -> str:
-    """What a form saves: the stored text when the field was left as shown (R1), else the typed date."""
+    """What a form saves: the stored text when the field was left as shown, else the typed date."""
     text = typed.strip()
     if not text:
         return ""
