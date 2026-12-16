@@ -101,7 +101,11 @@ class CaptureDate:
     text: str
     precision: str
     tz_offset: str = ""
-    start: str = ""  # approximate only: the first point, as truncated ISO
+    points: tuple[str, ...] = ()  # approximate only: the first point of each side, as truncated ISO
+
+    @property
+    def start(self) -> str:
+        return self.points[0] if self.points else ""
 
     @property
     def year(self) -> int:
@@ -130,12 +134,8 @@ class CaptureDate:
         return self.start or self.text
 
     def search_text(self) -> str:
-        """The first point, then the first point of each later side, so a span matches its end year."""
-        if "/" not in self.text:
-            return self.sort_text()
-        days = _first_days(self.text) or []
-        sides = self.text.split("/")
-        return " ".join([self.sort_text(), *(_point(day, side) for day, side in zip(days[1:], sides[1:]))])
+        """The first point of each side, so a span matches its end year."""
+        return " ".join(self.points) or self.text
 
     def display(self, date_only: bool = False) -> str:
         """The text a person reads; `date_only` drops the time of an exact date."""
@@ -295,7 +295,8 @@ def _build_approximate(edtf: str) -> CaptureDate | str:
         return CAPTURE_DATE_ERROR
     if len(days) == 2 and days[1] <= days[0]:
         return CAPTURE_SPAN_ERROR
-    return CaptureDate(edtf, "approximate", "", _point(days[0], edtf.split("/")[0]))
+    points = tuple(_point(day, side) for day, side in zip(days, edtf.split("/")))
+    return CaptureDate(edtf, "approximate", "", points)
 
 
 def _from_library(text: str) -> CaptureDate | str:

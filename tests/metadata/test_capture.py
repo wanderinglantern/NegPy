@@ -513,3 +513,17 @@ def test_search_text_holds_the_first_point_of_each_side(stored, expected):
     parsed = parse_capture_date(stored)
     assert parsed is not None
     assert parsed.search_text() == expected
+
+
+def test_search_text_reads_the_points_the_parse_kept(monkeypatch):
+    import edtf
+
+    parsed = parse_capture_date("1998/1999")
+    assert parsed is not None
+    calls = []
+    real = edtf.parse_edtf
+    monkeypatch.setattr(edtf, "parse_edtf", lambda *a, **k: calls.append(a) or real(*a, **k))
+    for _ in range(1000):
+        assert parsed.search_text() == "1998 1999"
+    assert parsed.start == "1998"
+    assert calls == []
