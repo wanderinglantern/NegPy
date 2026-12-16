@@ -42,8 +42,9 @@ _MONTH_NAMES = (
 _MONTH_WORDS = frozenset({name.casefold() for name in _MONTH_NAMES} | {name[:3].casefold() for name in _MONTH_NAMES} | {"sept"})
 _MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {"spring", "summer", "fall", "autumn", "winter"}
 _WORDS = _MONTH_OR_SEASON_WORDS | {"circa", "s"}
-_WORD_YEAR_RE = re.compile(rf"(?<![\w-])({'|'.join(sorted(_MONTH_OR_SEASON_WORDS))})-(\d{{4}})(?![\w-])", re.IGNORECASE)
-_CIRCA_RE = re.compile(r"\b(?:circa|c|ca|about|around|approx|approximately)\b\.?", re.IGNORECASE)
+_CIRCA_WORDS = ("circa", "c", "ca", "about", "around", "approx", "approximately")
+_WORD_YEAR_RE = re.compile(rf"(?<![\w-])({'|'.join(sorted(_MONTH_OR_SEASON_WORDS | set(_CIRCA_WORDS)))})-(\d{{4}})(?![\w-])", re.IGNORECASE)
+_CIRCA_RE = re.compile(rf"\b(?:{'|'.join(_CIRCA_WORDS)})\b\.?", re.IGNORECASE)
 _APOSTROPHE_DECADE_RE = re.compile(r"(\d{4})['\u2019]s")
 _YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
 _LETTER_DASH_RE = re.compile(r"(?<=[^\W\d_])\s*-\s*|\s*-\s*(?=[^\W\d_])")
@@ -177,9 +178,7 @@ def _prepare(text: str) -> Optional[str]:
 
 
 def _ask_library(text: str) -> Optional[str]:
-    """R2, R6: the library's EDTF for text it must read in full, else None."""
-    if "/" in text:
-        return None
+    """R6: the library's EDTF for text it must read in full, else None."""
     from edtf import text_to_edtf
 
     answer = text_to_edtf(text)
@@ -190,6 +189,8 @@ def _ask_library(text: str) -> Optional[str]:
         return None
     if "-" in text and "/" not in answer:  # a lone dash the library drops would make the date look certain
         return None
+    if "circa" in text and "/" in answer:  # a circa word qualifies both ends of a span
+        return "/".join(side if side.endswith("~") else f"{side}~" for side in answer.split("/"))
     return answer
 
 
@@ -268,8 +269,6 @@ def _read(text: str) -> CaptureDate | str | None:
     if timed is not None:
         day = _day_from_words(timed.group("date"))
         return (_parse_exact(f"{day} {timed.group('time')}") if day else None) or CAPTURE_DATE_ERROR
-    if ":" in cleaned:
-        return CAPTURE_DATE_ERROR
     return _from_library(cleaned)
 
 
