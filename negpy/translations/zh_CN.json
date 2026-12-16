@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "此胶卷已为该画面创建独立编辑",
   "This scanner cannot meter a frame on its own": "此扫描仪无法自行为画面测光",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "此扫描仪未报告胶片或透明正片来源。NegPy v1 仅支持胶片扫描。",
-  "This span ends before it starts. Type the earlier date first.": "此时间段在开始前就已结束。请先输入较早的日期。",
+  "This span must end after it starts. Type the earlier date first.": "时间段的结束必须晚于开始。请先输入较早的日期。",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "缩略图早于设置更改，请打开画面或使用“更新缩略图”刷新。",
   "Thumbnail update canceled": "缩略图更新已取消",
   "Thumbnail update failed: {message}": "缩略图更新失败：{message}",

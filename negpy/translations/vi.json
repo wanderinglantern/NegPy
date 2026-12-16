@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "Cuộn này giờ có chỉnh sửa riêng cho khung hình này",
   "This scanner cannot meter a frame on its own": "Máy quét này không thể tự đo sáng một khung hình",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "Máy quét này không báo nguồn phim/phim trong suốt nào. NegPy v1 chỉ hỗ trợ quét phim.",
-  "This span ends before it starts. Type the earlier date first.": "Khoảng thời gian này kết thúc trước khi bắt đầu. Hãy nhập ngày sớm hơn trước.",
+  "This span must end after it starts. Type the earlier date first.": "Khoảng thời gian phải kết thúc sau khi bắt đầu. Hãy nhập ngày sớm hơn trước.",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "Ảnh thu nhỏ có từ trước một thay đổi cài đặt; hãy mở khung hình hoặc dùng Cập nhật ảnh thu nhỏ để làm mới.",
   "Thumbnail update canceled": "Đã hủy cập nhật ảnh thu nhỏ",
   "Thumbnail update failed: {message}": "Cập nhật ảnh thu nhỏ thất bại: {message}",

@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "このロールには、このフレームに対する独自の編集が含まれています",
   "This scanner cannot meter a frame on its own": "このスキャナーは自分でフレームを測光できません",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "このスキャナーはフィルム/透過原稿のソースを報告していません。NegPy v1 はフィルムスキャンのみに対応しています。",
-  "This span ends before it starts. Type the earlier date first.": "この期間は開始前に終了しています。先に早い日付を入力してください。",
+  "This span must end after it starts. Type the earlier date first.": "期間の終了は開始より後にしてください。先に早い日付を入力してください。",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "サムネイルは設定が変更される前のものです。フレームを開くか「サムネイルを更新」を使って更新します。",
   "Thumbnail update canceled": "サムネイルの更新がキャンセルされました",
   "Thumbnail update failed: {message}": "サムネイルの更新に失敗しました: {message}",

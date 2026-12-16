@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "Denne rullen har nå sin egen redigering for dette bildet",
   "This scanner cannot meter a frame on its own": "Denne skanneren kan ikke lysmåle et bilde selv",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "Denne skanneren rapporterer ingen film-/transparentkilder. NegPy v1 støtter bare filmskanning.",
-  "This span ends before it starts. Type the earlier date first.": "Dette tidsrommet slutter før det begynner. Skriv den tidligste datoen først.",
+  "This span must end after it starts. Type the earlier date first.": "Tidsrommet må slutte etter at det begynner. Skriv den tidligste datoen først.",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "Miniatyrbildet er eldre enn en endring av innstillingene; åpne bildet eller bruk Oppdater miniatyrbilder for å oppdatere det.",
   "Thumbnail update canceled": "Oppdateringen av miniatyrbilder ble avbrutt",
   "Thumbnail update failed: {message}": "Oppdateringen av miniatyrbilder mislyktes: {message}",

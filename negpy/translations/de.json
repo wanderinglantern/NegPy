@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "Diese Rolle hat nun eine eigene Bearbeitung für dieses Bild",
   "This scanner cannot meter a frame on its own": "Dieser Scanner kann ein Bild nicht selbst messen",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "Dieser Scanner meldet keine Film- oder Durchlichtquellen. NegPy v1 unterstützt nur das Scannen von Film.",
-  "This span ends before it starts. Type the earlier date first.": "Dieser Zeitraum endet, bevor er beginnt. Gib zuerst das frühere Datum ein.",
+  "This span must end after it starts. Type the earlier date first.": "Dieser Zeitraum muss nach seinem Beginn enden. Gib zuerst das frühere Datum ein.",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "Das Vorschaubild stammt aus der Zeit vor einer Einstellungsänderung. Öffne das Bild oder nutze Vorschaubilder aktualisieren, um es zu erneuern.",
   "Thumbnail update canceled": "Aktualisierung der Vorschaubilder abgebrochen",
   "Thumbnail update failed: {message}": "Aktualisierung der Vorschaubilder fehlgeschlagen: {message}",

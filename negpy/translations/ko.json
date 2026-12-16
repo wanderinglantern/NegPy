@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "이제 이 롤에는 이 프레임에 대한 자체 편집이 있습니다.",
   "This scanner cannot meter a frame on its own": "이 스캐너는 스스로 프레임을 측광할 수 없습니다",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "이 스캐너는 필름/투과 원고 소스를 보고하지 않습니다. NegPy v1은 필름 스캔만 지원합니다.",
-  "This span ends before it starts. Type the earlier date first.": "이 기간은 시작하기 전에 끝납니다. 이른 날짜를 먼저 입력하세요.",
+  "This span must end after it starts. Type the earlier date first.": "기간은 시작보다 늦게 끝나야 합니다. 이른 날짜를 먼저 입력하세요.",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "썸네일이 설정 변경 이전에 만들어졌습니다. 프레임을 열거나 '썸네일 업데이트'로 새로 고치세요.",
   "Thumbnail update canceled": "썸네일 업데이트가 취소되었습니다.",
   "Thumbnail update failed: {message}": "썸네일 업데이트 실패: {message}",

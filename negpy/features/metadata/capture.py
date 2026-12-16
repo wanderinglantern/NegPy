@@ -16,7 +16,7 @@ PRECISIONS = ("year", "month", "day", "minute", "second", "approximate")
 
 CAPTURE_DATE_HINT = mark("1998-07-14, Summer 1998, circa 1998 or 1998 - 1999")
 CAPTURE_DATE_ERROR = mark("NegPy cannot read this date. Type it like 1998-07-14, Jul 1998, Summer 1998, circa 1998 or 1998 - 1999.")
-CAPTURE_SPAN_ERROR = mark("This span ends before it starts. Type the earlier date first.")
+CAPTURE_SPAN_ERROR = mark("This span must end after it starts. Type the earlier date first.")
 
 _OFFSET = r"Z|[+-]\d{2}:?\d{2}"
 _DATE_RE = re.compile(

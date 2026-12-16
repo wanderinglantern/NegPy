@@ -3171,7 +3171,7 @@
   "This roll now has its own edit for this frame": "Questo rullino ora ha una modifica propria per questo fotogramma",
   "This scanner cannot meter a frame on its own": "Questo scanner non può misurare da solo un fotogramma",
   "This scanner reports no film/transparency sources. NegPy v1 supports film scanning only.": "Questo scanner non riporta sorgenti per pellicola/trasparenza. NegPy v1 supporta solo la scansione di pellicole.",
-  "This span ends before it starts. Type the earlier date first.": "Questo intervallo termina prima di iniziare. Digita prima la data precedente.",
+  "This span must end after it starts. Type the earlier date first.": "Questo intervallo deve terminare dopo il suo inizio. Digita prima la data precedente.",
   "Thumbnail predates a settings change; open the frame or use Update Thumbnails to refresh it.": "La miniatura è precedente a una modifica delle impostazioni; apri il fotogramma o usa Aggiorna miniature per aggiornarla.",
   "Thumbnail update canceled": "Aggiornamento delle miniature annullato",
   "Thumbnail update failed: {message}": "Aggiornamento delle miniature non riuscito: {message}",

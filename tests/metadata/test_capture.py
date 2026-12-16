@@ -527,3 +527,8 @@ def test_search_text_reads_the_points_the_parse_kept(monkeypatch):
         assert parsed.search_text() == "1998 1999"
     assert parsed.start == "1998"
     assert calls == []
+
+
+@pytest.mark.parametrize("text", ["1998 - 1998", "Jun - Jun 1998", "1999 - 1998"])
+def test_a_span_that_does_not_end_later_says_it_must_end_after_it_starts(text):
+    assert capture_date_problem(text) == "This span must end after it starts. Type the earlier date first."
