@@ -17,7 +17,8 @@ from negpy.features.metadata.capture import parse_capture_date
 FLAG_FIELDS = frozenset({"keeper", "rejected", "edited"})
 NUMERIC_FIELDS = frozenset({"iso", "frame", "push", "devtime", "temp"})
 # shot is truncated ISO-8601, so the prefix comparison below orders it without parsing a date.
-# An approximate date is its first point at that point's own precision (1998-22 is 1998-06).
+# An approximate date is its first point at that point's own precision (1998-22 is 1998-06),
+# then the first point of each later side of a span, so shot:1999 finds 1998/1999.
 TEXT_FIELDS = frozenset(
     {
         "name",
@@ -140,7 +141,7 @@ def _apply_op(op: str, left: Any, right: Any) -> bool:
 
 def _shot_text(stored: str) -> str:
     parsed = parse_capture_date(stored)
-    return (parsed.sort_text() if parsed else stored).casefold()
+    return (parsed.search_text() if parsed else stored).casefold()
 
 
 def facts_for(asset: dict, config: Any = None) -> dict[str, Any]:

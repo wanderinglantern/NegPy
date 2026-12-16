@@ -464,3 +464,18 @@ class TestCaptureDateDisplay:
         assert capture_entry_problem("", "1998") == ""
         assert capture_entry_problem("Sumer 1998", "") == CAPTURE_DATE_ERROR
         assert capture_entry_problem("1999 - 1998", "") == CAPTURE_SPAN_ERROR
+
+
+@pytest.mark.parametrize(
+    "stored, expected",
+    [
+        ("1998/1999", "1998 1999"),
+        ("1998-24/1999-21", "1998-12 1999-03"),
+        ("1998~/1999~", "1998 1999"),
+        ("1998-22", "1998-06"),
+    ],
+)
+def test_search_text_holds_the_first_point_of_each_side(stored, expected):
+    parsed = parse_capture_date(stored)
+    assert parsed is not None
+    assert parsed.search_text() == expected

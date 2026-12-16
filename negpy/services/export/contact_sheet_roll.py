@@ -434,7 +434,7 @@ def roll_label_text(roll_name: str, frames: Sequence[SheetFrame], library: Any =
     date = _majority([capture_date_text(m.capture_date, date_only=True) for m in metas], "")
     if not date:
         times = sorted(f.facts.capture_time for f in frames if f.facts.capture_time)
-        date = times[0][:10] if times else ""
+        date = capture_date_text(times[0], date_only=True) if times else ""
     if date:
         parts.append(date)
     return " · ".join(parts)

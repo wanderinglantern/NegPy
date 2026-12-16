@@ -255,7 +255,14 @@ def test_an_approximate_date_orders_by_its_first_point():
 
     assert shot("1998-22") == "1998-06"
     assert shot("199X") == "1990"
-    assert shot("1998/1999") == "1998"
+    assert shot("1998/1999") == "1998 1999"
     assert shot("1998-07-14 16:30") == "1998-07-14 16:30"
     assert _hits("shot:1998", shot="1998-06")
     assert not _hits("shot:>=1998-07", shot="1998-06")
+
+
+def test_a_span_matches_its_end_year():
+    config = replace(WorkspaceConfig(), metadata=MetadataConfig(capture_date="1998/1999"))
+    shot = facts_for({"name": "a.nef", "mtime": 0.0}, config)["shot"]
+    assert _hits("shot:1999", shot=shot)
+    assert _hits("shot:1998", shot=shot)

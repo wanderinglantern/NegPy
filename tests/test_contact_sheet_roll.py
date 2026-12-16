@@ -221,6 +221,11 @@ def test_roll_label_shows_an_approximate_date_as_text():
     assert roll_label_text("Roll 12", frames).endswith(" · Summer 1998")
 
 
+def test_roll_label_shows_the_exif_capture_time_as_text():
+    frames = [_frame(capture="2026-08-11 14:03:07")] * 2
+    assert roll_label_text("Roll 12", frames).endswith(" · Aug 11, 2026")
+
+
 def test_roll_label_text():
     frames = [
         _frame(

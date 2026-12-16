@@ -128,6 +128,14 @@ class CaptureDate:
     def sort_text(self) -> str:
         return self.start or self.text
 
+    def search_text(self) -> str:
+        """The first point, then the first point of each later side, so a span matches its end year."""
+        if "/" not in self.text:
+            return self.sort_text()
+        days = _first_days(self.text) or []
+        sides = self.text.split("/")
+        return " ".join([self.sort_text(), *(_point(day, side) for day, side in zip(days[1:], sides[1:]))])
+
     def display(self, date_only: bool = False) -> str:
         """The text a person reads; `date_only` drops the time of an exact date."""
         stored = f"{self.text}{self.tz_offset}"
@@ -261,6 +269,12 @@ def _first_days(edtf: str) -> Optional[list[tuple[int, int, int]]]:
     return days
 
 
+def _point(day: tuple[int, int, int], side: str) -> str:
+    """A first day at its side's own precision: summer 1998 is 1998-06."""
+    y, m, d = day
+    return f"{y:04d}-{m:02d}-{d:02d}"[: len(side.rstrip("~"))]
+
+
 def _build_approximate(edtf: str) -> CaptureDate | str:
     """R7: an approximate CaptureDate, or the problem to show."""
     days = _first_days(edtf)
@@ -268,9 +282,7 @@ def _build_approximate(edtf: str) -> CaptureDate | str:
         return CAPTURE_DATE_ERROR
     if len(days) == 2 and days[1] <= days[0]:
         return CAPTURE_SPAN_ERROR
-    first = edtf.split("/")[0]
-    y, m, d = days[0]
-    return CaptureDate(edtf, "approximate", "", f"{y:04d}-{m:02d}-{d:02d}"[: len(first.rstrip("~"))])
+    return CaptureDate(edtf, "approximate", "", _point(days[0], edtf.split("/")[0]))
 
 
 def _from_library(text: str) -> CaptureDate | str:

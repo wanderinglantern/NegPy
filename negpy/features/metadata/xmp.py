@@ -60,7 +60,8 @@ def build_xmp_xml(payload: MetadataPayload, *, standalone: bool = True) -> str:
     if payload.capture_exposure:
         _sub(desc, "negpy", "CaptureExposure", payload.capture_exposure)
     if payload.capture_date is not None:
-        # photoshop:DateCreated keeps the truncated form; the precision word says whether
+        # photoshop:DateCreated keeps the truncated form, or an approximate date's first day;
+        # negpy:CaptureDate keeps the stored text. The precision word says whether
         # "1998" meant a year or the first of January.
         _sub(desc, "photoshop", "DateCreated", payload.capture_date.created_text())
         _sub(desc, "negpy", "CaptureDate", payload.capture_date.xmp_text())
