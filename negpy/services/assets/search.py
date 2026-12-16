@@ -12,9 +12,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Optional
 
+from negpy.features.metadata.capture import parse_capture_date
+
 FLAG_FIELDS = frozenset({"keeper", "rejected", "edited"})
 NUMERIC_FIELDS = frozenset({"iso", "frame", "push", "devtime", "temp"})
 # shot is truncated ISO-8601, so the prefix comparison below orders it without parsing a date.
+# An approximate date is its first point at that point's own precision (1998-22 is 1998-06).
 TEXT_FIELDS = frozenset(
     {
         "name",
@@ -135,6 +138,11 @@ def _apply_op(op: str, left: Any, right: Any) -> bool:
     return left == right
 
 
+def _shot_text(stored: str) -> str:
+    parsed = parse_capture_date(stored)
+    return (parsed.sort_text() if parsed else stored).casefold()
+
+
 def facts_for(asset: dict, config: Any = None) -> dict[str, Any]:
     """Searchable facts for one asset: its file identity plus, when it has a saved
     edit, that edit's archival metadata. ``config`` is None for an unedited frame."""
@@ -171,7 +179,7 @@ def facts_for(asset: dict, config: Any = None) -> dict[str, Any]:
             "frame": meta.capture_frame,
             "iso": meta.film_iso,
             "push": meta.push_pull,
-            "shot": meta.capture_date.casefold(),
+            "shot": _shot_text(meta.capture_date),
             "place": " ".join(p for p in (meta.location_city, meta.location_state, meta.location_country) if p).casefold(),
         }
     )

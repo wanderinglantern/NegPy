@@ -158,7 +158,7 @@ class MetadataPayload:
 
         capture: list[tuple[str, str]] = []
         if self.capture_date is not None:
-            capture.append((mark("Date"), self.capture_date.xmp_text()))
+            capture.append((mark("Date"), self.capture_date.display()))
         if self.camera_make:
             capture.append((mark("Camera make"), self.camera_make))
         if self.camera_model:

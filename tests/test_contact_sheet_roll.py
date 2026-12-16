@@ -216,6 +216,11 @@ class TestLook:
         assert sheet_look([paper, paper, frame], SheetFormat.FULL_FRAME).black == sheet_black(True)
 
 
+def test_roll_label_shows_an_approximate_date_as_text():
+    frames = [_frame(capture_date="1998-22")] * 2
+    assert roll_label_text("Roll 12", frames).endswith(" · Summer 1998")
+
+
 def test_roll_label_text():
     frames = [
         _frame(
@@ -229,7 +234,7 @@ def test_roll_label_text():
             capture_date="2026-08-11 14:00",
         )
     ] * 2
-    assert roll_label_text("Roll 12", frames) == "Roll 12 · Ilford HP5 Plus @ EI 800 · ID-11 1+1 · Nikon F3 · 2026-08-11"
+    assert roll_label_text("Roll 12", frames) == "Roll 12 · Ilford HP5 Plus @ EI 800 · ID-11 1+1 · Nikon F3 · Aug 11, 2026"
     assert roll_label_text("", [_frame()]) == ""
 
 

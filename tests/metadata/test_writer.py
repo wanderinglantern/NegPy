@@ -9,7 +9,9 @@ import pytest
 import tifffile
 from PIL import Image, ImageCms
 
+from negpy.features.metadata.gear_models import GearLibrary
 from negpy.features.metadata.models import MetadataConfig
+from negpy.features.metadata.payload import build_metadata_payload
 from negpy.features.metadata.writer import (
     _decode_ascii,
     _read_xmp_from_source,
@@ -408,6 +410,46 @@ def _jpeg_bytes() -> bytes:
 
 def _source_exif(exif: dict | None = None) -> dict:
     return {"0th": {}, "Exif": dict(exif or {}), "GPS": {}, "Interop": {}, "1st": {}}
+
+
+class TestApproximateCaptureDate:
+    @staticmethod
+    def _embed(date: str) -> tuple[bytes, dict]:
+        source = _source_exif({piexif.ExifIFD.DateTimeOriginal: b"2026:07:03 18:51:59", piexif.ExifIFD.OffsetTimeOriginal: b"-06:00"})
+        out = embed_metadata(_jpeg_bytes(), MetadataConfig(capture_date=date), source, gear=GearLibrary())
+        return out, piexif.load(out)["Exif"]
+
+    def test_a_span_writes_its_first_day_and_the_edtf(self) -> None:
+        out, exif = self._embed("1998-24/1999-21")
+        assert exif[piexif.ExifIFD.DateTimeOriginal] == b"1998:12:01 00:00:00"
+        assert exif[piexif.ExifIFD.DateTimeDigitized] == b"2026:07:03 18:51:59"
+        assert piexif.ExifIFD.OffsetTimeOriginal not in exif
+        assert b"<photoshop:DateCreated>1998-12-01</photoshop:DateCreated>" in out
+        assert b"<negpy:CaptureDate>1998-24/1999-21</negpy:CaptureDate>" in out
+        assert b"<negpy:CaptureDatePrecision>approximate</negpy:CaptureDatePrecision>" in out
+
+    def test_a_decade_and_a_circa_year_write_january_first(self) -> None:
+        out, exif = self._embed("199X")
+        assert exif[piexif.ExifIFD.DateTimeOriginal] == b"1990:01:01 00:00:00"
+        assert b"<negpy:CaptureDate>199X</negpy:CaptureDate>" in out
+        out, exif = self._embed("1998~")
+        assert exif[piexif.ExifIFD.DateTimeOriginal] == b"1998:01:01 00:00:00"
+        assert b"<negpy:CaptureDate>1998~</negpy:CaptureDate>" in out
+
+    def test_an_exact_date_also_writes_negpy_capture_date(self) -> None:
+        out, exif = self._embed("1998-07-14 16:30+02:00")
+        assert b"<negpy:CaptureDate>1998-07-14 16:30+02:00</negpy:CaptureDate>" in out
+        assert exif[piexif.ExifIFD.OffsetTimeOriginal] == b"+02:00"
+        assert b"<photoshop:DateCreated>1998-07-14 16:30+02:00</photoshop:DateCreated>" in out
+        assert b"<negpy:CaptureDatePrecision>minute</negpy:CaptureDatePrecision>" in out
+
+    def test_the_preview_row_shows_the_text(self) -> None:
+        def row(date: str) -> list[tuple[str, str]]:
+            payload = build_metadata_payload(MetadataConfig(capture_date=date), GearLibrary(), None)
+            return next(rows for title, rows in payload.to_preview_sections() if rows and rows[0][0] == "Date")
+
+        assert ("Date", "Summer 1998") in row("1998-22")
+        assert ("Date", "Jul 1998") in row("1998-07")
 
 
 class TestCaptureDateAndPlace:

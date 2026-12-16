@@ -19,7 +19,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional
 from negpy.domain.models import WorkspaceConfig
 from negpy.features.exposure.papers import PAPER_PROFILES, effective_paper_profile
 from negpy.features.geometry.models import with_auto_crop_field
-from negpy.features.metadata.capture import place_summary
+from negpy.features.metadata.capture import capture_date_text, place_summary
 from negpy.features.metadata.models import GEAR_FIELDS, PROCESS_FIELDS, PUSH_PULL_LABELS, SCANNING_FIELDS
 from negpy.features.process.logic import VALID_HIGHLIGHT_LEVELS
 from negpy.features.process.path import is_mono
@@ -107,6 +107,10 @@ def _fmt_process(values: tuple) -> str:
     if not recipe:
         return push if push_pull else "—"
     return recipe if not push_pull else f"{recipe} · {push}"
+
+
+def _fmt_capture_date(values: tuple) -> str:
+    return capture_date_text(values[0])
 
 
 def _fmt_gear(values: tuple) -> str:
@@ -322,7 +326,7 @@ CATALOG: list[tuple[str, tuple[SettingRow, ...]]] = [
     )),
     (mark("Metadata"), (
         _row(mark("Analog Gear"), "metadata", *GEAR_FIELDS, fmt=_fmt_gear),
-        _row(mark("Capture Date"), "metadata", "capture_date"),
+        _row(mark("Capture Date"), "metadata", "capture_date", fmt=_fmt_capture_date),
         _row(
             mark("Place"),
             "metadata",

@@ -246,3 +246,16 @@ def test_scene_field_matches_the_frames_scene_name():
     terms = parse_query("scene:beach")
     assert match(terms, beach)
     assert not match(terms, loose)
+
+
+def test_an_approximate_date_orders_by_its_first_point():
+    def shot(date: str) -> str:
+        config = replace(WorkspaceConfig(), metadata=MetadataConfig(capture_date=date))
+        return facts_for({"name": "a.nef", "mtime": 0.0}, config)["shot"]
+
+    assert shot("1998-22") == "1998-06"
+    assert shot("199X") == "1990"
+    assert shot("1998/1999") == "1998"
+    assert shot("1998-07-14 16:30") == "1998-07-14 16:30"
+    assert _hits("shot:1998", shot="1998-06")
+    assert not _hits("shot:>=1998-07", shot="1998-06")

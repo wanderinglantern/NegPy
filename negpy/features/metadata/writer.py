@@ -565,6 +565,9 @@ def _merged_exif_and_payload(
 
     if payload.capture_date is not None:
         _demote_scan_datetime(merged)
+        if payload.capture_date.precision == "approximate":
+            # The offset belongs to the scan, not to a date known only roughly.
+            merged.setdefault("Exif", {}).pop(piexif.ExifIFD.OffsetTimeOriginal, None)
 
     if payload.gps_latitude is not None and payload.gps_longitude is not None:
         strip_scan_gps(merged)

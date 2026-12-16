@@ -13,6 +13,7 @@ from negpy.domain.models import ExportResolutionMode, WorkspaceConfig
 from negpy.features.exposure.models import EXPOSURE_CONSTANTS
 from negpy.features.geometry.models import AspectRatio, AutocropMode
 from negpy.features.metadata.gear_models import FilmColorType, FilmStock
+from negpy.features.metadata.capture import capture_date_text
 from negpy.features.process.models import ProcessMode
 from negpy.services.film_edge.edge import EdgeStyle, edge_style
 from negpy.services.export.contact_sheet_layout import frame_turns
@@ -430,7 +431,7 @@ def roll_label_text(roll_name: str, frames: Sequence[SheetFrame], library: Any =
     if cam:
         parts.append(cam)
 
-    date = _majority([m.capture_date.strip()[:10] for m in metas], "")
+    date = _majority([capture_date_text(m.capture_date, date_only=True) for m in metas], "")
     if not date:
         times = sorted(f.facts.capture_time for f in frames if f.facts.capture_time)
         date = times[0][:10] if times else ""

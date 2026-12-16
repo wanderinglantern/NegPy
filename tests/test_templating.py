@@ -305,6 +305,12 @@ def test_capture_date_vars():
     assert render_export_filename("shot.tif", conf, metadata=meta) == "1998_19980701_shot"
 
 
+def test_capture_date_vars_for_an_approximate_date():
+    conf = ExportConfig(filename_pattern="{{ capture_year }}_{{ capture_date }}")
+    for stored, expected in (("1998-23/1999-21", "1998_19980901"), ("199X", "1990_19900101")):
+        assert render_export_filename("shot.tif", conf, metadata=MetadataConfig(capture_date=stored)) == expected
+
+
 def test_capture_date_vars_empty_when_unset():
     conf = ExportConfig(filename_pattern="{{ capture_year }}_{{ original_name }}")
     assert render_export_filename("shot.tif", conf, metadata=MetadataConfig()) == "shot"
