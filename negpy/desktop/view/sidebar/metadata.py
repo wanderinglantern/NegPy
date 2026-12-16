@@ -124,6 +124,7 @@ class MetadataSidebar(BaseSidebar):
         self.preview_timer.timeout.connect(self._update_preview)
 
         self._dirty = False
+        self._date_from_field: str | None = None
         self._exif_locked = {"exposure": True}
         self._description_fields: tuple[str, ...] = conf.description_fields or DEFAULT_DESCRIPTION_FIELDS
 
@@ -569,6 +570,7 @@ class MetadataSidebar(BaseSidebar):
         self.film_stock_combo.selection_changed.connect(self._on_gear_changed)
 
         self.capture_date_edit.textChanged.connect(self._mark_dirty)
+        self.capture_date_edit.editingFinished.connect(self._show_date_text)
         self.place_edit.editingFinished.connect(self._on_place_edited)
         self.place_map_btn.clicked.connect(self._open_location_picker)
         self.place_clear_btn.clicked.connect(self._on_place_clear)
@@ -819,6 +821,7 @@ class MetadataSidebar(BaseSidebar):
         self._apply_metadata_config(new_meta, refresh_combos=False)
 
     def _apply_metadata_config(self, new_meta, *, refresh_combos: bool = True) -> None:
+        self._date_from_field = None
         before = self.state.config
         self.update_config_section(
             "metadata",
@@ -970,6 +973,7 @@ class MetadataSidebar(BaseSidebar):
                 capture_frame = self.state.config.metadata.capture_frame
 
         capture_date = capture_date_from_entry(self.capture_date_edit.text(), self.state.config.metadata.capture_date)
+        self._date_from_field = capture_date
 
         before = self.state.config
         self.update_config_section(
@@ -998,6 +1002,25 @@ class MetadataSidebar(BaseSidebar):
         self.controller.sync_metadata_card_locks(before)
         self._sync_scope_buttons()
 
+    def _date_is_being_typed(self, stored: str) -> bool:
+        """True while the field holds the person's own text that the last save already stored."""
+        text = self.capture_date_edit.text()
+        return (
+            self.capture_date_edit.hasFocus()
+            and bool(text.strip())
+            and stored == self._date_from_field
+            and capture_date_from_entry(text, stored) == stored
+        )
+
+    def _show_date_text(self) -> None:
+        if self._dirty:
+            return
+        self.capture_date_edit.blockSignals(True)
+        try:
+            show_capture_date(self.capture_date_edit, self.capture_date_error, self.state.config.metadata.capture_date)
+        finally:
+            self.capture_date_edit.blockSignals(False)
+
     def sync_ui(self) -> None:
         # Before the dirty guard: a card's scope can change while an edit is uncommitted.
         self._sync_scope_buttons()
@@ -1015,7 +1038,8 @@ class MetadataSidebar(BaseSidebar):
             self.format_combo.setCurrentIndex(max(0, self.format_combo.findData(format_label(conf.format))))
             self.format_other_edit.setText(conf.format_other)
             self.format_other_edit.setVisible(conf.format == "Other")
-            show_capture_date(self.capture_date_edit, self.capture_date_error, conf.capture_date)
+            if not self._date_is_being_typed(conf.capture_date):
+                show_capture_date(self.capture_date_edit, self.capture_date_error, conf.capture_date)
             self.place_edit.setText(self._place_text())
             self.developer_edit.setText(conf.developer)
             self.dilution_edit.setText(conf.process_dilution)
@@ -1051,6 +1075,7 @@ class MetadataSidebar(BaseSidebar):
 
     def _on_file_selected(self, _path: str) -> None:
         self._dirty = False
+        self._date_from_field = None
         self._reset_exif_locks()
         self.sync_ui()
 

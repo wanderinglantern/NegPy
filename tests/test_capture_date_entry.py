@@ -8,6 +8,9 @@ from dataclasses import replace
 import piexif
 import pytest
 from PIL import Image
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
 
 from negpy.desktop import month_names
 from negpy.desktop.month_names import qt_month_name
@@ -41,10 +44,11 @@ def sidebar(monkeypatch) -> MetadataSidebar:
 
 
 @pytest.fixture
-def italian(monkeypatch):
-    monkeypatch.setattr(i18n, "_language", "it")
+def italian():
+    i18n.configure("it")
     month_names.install()
     yield
+    i18n.configure("en")
     set_month_names(None)
 
 
@@ -96,6 +100,7 @@ def test_an_untouched_field_resaves_byte_for_byte(sidebar, request, stored: str,
 
 
 def test_qt_month_names(italian, monkeypatch) -> None:
+    assert tr("Apply") != "Apply"
     assert qt_month_name(6) == "giu"
     assert capture_date_text("1998-06") == "giu 1998"
     monkeypatch.setattr(i18n, "_language", "en")
@@ -171,6 +176,26 @@ def _roll_dialog(capture_date: str) -> RollSettingsDialog:
     return RollSettingsDialog(None, config, GearLibrary(), sel_count=2, roll_count=5)
 
 
+@pytest.mark.parametrize("language", ["en", "it"])
+@pytest.mark.parametrize("stored", _STORED)
+def test_roll_settings_returns_a_stored_date_unchanged(request, stored: str, language: str) -> None:
+    if language == "it":
+        request.getfixturevalue("italian")
+    assert _roll_dialog(stored).selected_config().metadata.capture_date == stored
+
+
+def test_roll_settings_apply_waits_while_the_date_error_shows() -> None:
+    dlg = _roll_dialog("1998-22")
+    assert dlg.apply_btn.isEnabled()
+    dlg.capture_date_edit.setText("Sumer 1998")
+    assert not dlg.apply_btn.isEnabled()
+    dlg.capture_date_edit.setText("Summer 1998")
+    assert dlg.apply_btn.isEnabled()
+    dlg.capture_date_edit.setText("Sumer 1998")
+    dlg.capture_date_edit.setText("")
+    assert dlg.apply_btn.isEnabled()
+
+
 def test_roll_settings_reads_and_shows_an_approximate_date() -> None:
     dlg = _roll_dialog("1998-22")
     assert dlg.capture_date_edit.text() == "Summer 1998"
@@ -201,3 +226,88 @@ def test_the_preview_follows_the_typed_date(sidebar) -> None:
     _set_metadata(sidebar, capture_date="1998-07")
     sidebar.capture_date_edit.setText("Sumer 1998")
     assert sidebar._preview_metadata_config().capture_date == "1998-07"
+
+
+def _focus(panel: MetadataSidebar) -> None:
+    panel.show()
+    QApplication.setActiveWindow(panel.window())
+    panel.capture_date_edit.setFocus()
+    assert panel.capture_date_edit.hasFocus()
+
+
+def _type(panel: MetadataSidebar, text: str) -> None:
+    QTest.keyClicks(panel.capture_date_edit, text)
+
+
+def test_a_reload_keeps_the_typed_date_while_the_field_has_focus(sidebar) -> None:
+    _focus(sidebar)
+    _type(sidebar, "1998-07-14")
+    _persist(sidebar)
+    cursor = sidebar.capture_date_edit.cursorPosition()
+    sidebar.sync_ui()
+    assert sidebar.capture_date_edit.text() == "1998-07-14"
+    assert sidebar.capture_date_edit.cursorPosition() == cursor
+
+
+def test_a_reload_keeps_partial_text_and_its_error_while_the_field_has_focus(sidebar) -> None:
+    _focus(sidebar)
+    _type(sidebar, "Summer 199")
+    _persist(sidebar)
+    sidebar.sync_ui()
+    assert sidebar.capture_date_edit.text() == "Summer 199"
+    assert sidebar.capture_date_error.isVisibleTo(sidebar)
+
+
+def test_a_reload_between_edits_never_saves_the_wrong_day(sidebar) -> None:
+    _set_metadata(sidebar, capture_date="1998-07-14")
+    sidebar.sync_ui()
+    _focus(sidebar)
+    edit = sidebar.capture_date_edit
+    assert edit.text() == "Jul 14, 1998"
+    edit.setCursorPosition(len("Jul 14"))
+    QTest.keyClick(edit, Qt.Key.Key_Backspace)
+    _persist(sidebar)
+    sidebar.sync_ui()
+    assert edit.text() == "Jul 1, 1998"
+    QTest.keyClicks(edit, "5")
+    _persist(sidebar)
+    sidebar.sync_ui()
+    assert sidebar.state.config.metadata.capture_date == "1998-07-15"
+    assert edit.text() == "Jul 15, 1998"
+
+
+def test_a_new_stored_value_replaces_the_text_even_with_focus(sidebar) -> None:
+    _focus(sidebar)
+    _type(sidebar, "1998-07-14")
+    _persist(sidebar)
+    sidebar._apply_metadata_config(replace(sidebar.state.config.metadata, capture_date="1999"))
+    assert sidebar.capture_date_edit.text() == "1999"
+
+    _type(sidebar, "5")
+    _persist(sidebar)
+    sidebar.sync_ui()
+    sidebar.state.config = replace(sidebar.state.config, metadata=replace(sidebar.state.config.metadata, capture_date="2001"))
+    sidebar._on_file_selected("frame.dng")
+    assert sidebar.capture_date_edit.text() == "2001"
+
+
+def test_leaving_the_field_shows_the_text_form(sidebar) -> None:
+    _focus(sidebar)
+    _type(sidebar, "1998-07-14")
+    _persist(sidebar)
+    sidebar.capture_date_edit.editingFinished.emit()
+    assert sidebar.capture_date_edit.text() == "Jul 14, 1998"
+    assert not sidebar._dirty
+
+
+def test_applying_or_switching_to_the_same_stored_value_still_shows_the_text_form(sidebar) -> None:
+    _focus(sidebar)
+    _type(sidebar, "1998-07-14")
+    _persist(sidebar)
+    sidebar._apply_metadata_config(sidebar.state.config.metadata)
+    assert sidebar.capture_date_edit.text() == "Jul 14, 1998"
+
+    sidebar.capture_date_edit.setText("1998-07-14")
+    _persist(sidebar)
+    sidebar._on_file_selected("frame.dng")
+    assert sidebar.capture_date_edit.text() == "Jul 14, 1998"
