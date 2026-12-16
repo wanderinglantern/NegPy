@@ -467,6 +467,40 @@ class TestCaptureDateDisplay:
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        "1998-06-14 10:00/1999",
+        "1998-06-14T10:00/1999",
+        "1998-06-14 10:00/1230",
+        "1998-06-14 10:00/0100",
+        "1998-07-14 16:30+25:99",
+        "1998-07-14 16:30+15:00",
+        "1998-07-14 16:30+02:60",
+        "1998-07-14 16:30-13:00",
+    ],
+)
+def test_a_slash_after_the_time_or_an_impossible_offset_is_unreadable(text):
+    assert parse_capture_date(text) is None
+
+
+@pytest.mark.parametrize(
+    "text, stored",
+    [
+        ("1998/07/04 16:30", "1998-07-04 16:30"),
+        ("1998/07/04", "1998-07-04"),
+        ("1998-07-14 16:30+14:00", "1998-07-14 16:30+14:00"),
+        ("1998-07-14 16:30-12:00", "1998-07-14 16:30-12:00"),
+        ("1998-07-14 16:30+05:45", "1998-07-14 16:30+05:45"),
+        ("1998-07-14 16:30Z", "1998-07-14 16:30+00:00"),
+    ],
+)
+def test_a_date_slash_and_a_possible_offset_still_read(text, stored):
+    parsed = parse_capture_date(text)
+    assert parsed is not None
+    assert parsed.xmp_text() == stored
+
+
+@pytest.mark.parametrize(
     "stored, expected",
     [
         ("1998/1999", "1998 1999"),

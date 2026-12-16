@@ -166,9 +166,18 @@ def _normalize_offset(raw: str) -> str:
     return f"{body[:3]}:{body[3:]}"
 
 
+def _offset_in_range(offset: str) -> bool:
+    """Real zones run from -12:00 to +14:00."""
+    sign, hours, minutes = offset[0], int(offset[1:3]), int(offset[4:6])
+    return minutes < 60 and hours * 60 + minutes <= (840 if sign == "+" else 720)
+
+
 def _parse_exact(text: str) -> Optional[CaptureDate]:
     """A CaptureDate from a truncated ISO-8601 string, or None when it is not a real instant."""
-    cleaned = text.strip().replace("/", "-")
+    stripped = text.strip()
+    date_end = re.search(r"[ T]", stripped)
+    split = date_end.start() if date_end else len(stripped)
+    cleaned = stripped[:split].replace("/", "-") + stripped[split:]  # a slash after the time is no date separator
     if not cleaned:
         return None
 
@@ -211,7 +220,10 @@ def _parse_exact(text: str) -> Optional[CaptureDate]:
         precision = "second"
 
     tz = m.group("tz")
-    return CaptureDate(normalized, precision, _normalize_offset(tz) if tz and hour else "")
+    offset = _normalize_offset(tz) if tz and hour else ""
+    if offset and not _offset_in_range(offset):
+        return None
+    return CaptureDate(normalized, precision, offset)
 
 
 def _words(text: str) -> list[str]:
