@@ -39,13 +39,12 @@ _MONTH_NAMES = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )  # fmt: skip
-_SEASON_START_MONTH = {"21": 3, "22": 6, "23": 9, "24": 12}  # meteorological, northern
-_WORDS = frozenset(
-    {name.casefold() for name in _MONTH_NAMES}
-    | {name[:3].casefold() for name in _MONTH_NAMES}
-    | {"sept", "spring", "summer", "fall", "autumn", "winter"}
-    | {"circa", "c", "ca", "about", "around", "approx", "approximately", "s"}
-)
+_MONTH_WORDS = frozenset({name.casefold() for name in _MONTH_NAMES} | {name[:3].casefold() for name in _MONTH_NAMES} | {"sept"})
+_MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {"spring", "summer", "fall", "autumn", "winter"}
+_WORDS = _MONTH_OR_SEASON_WORDS | {"circa", "s"}
+_CIRCA_RE = re.compile(r"\b(?:circa|c|ca|about|around|approx|approximately)\b\.?", re.IGNORECASE)
+_KEPT_MARKS = ((re.compile(r"-"), "/"), (re.compile(r"circa"), "~"), (re.compile(r"\ds\b"), "X"))
+_APOSTROPHE_DECADE_RE = re.compile(r"(\d{4})['\u2019]s")
 _YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
 _LETTER_DASH_RE = re.compile(r"(?<=[^\W\d_])\s*-\s*|\s*-\s*(?=[^\W\d_])")
 _TIME_RE = re.compile(r"^(?P<date>.*?\S)\s+(?P<time>\d{1,2}:\d{2}(?::\d{2})?\s*(?:Z|[+-]\d{2}:?\d{2})?)$")
@@ -156,10 +155,14 @@ def _parse_exact(text: str) -> Optional[CaptureDate]:
 
 
 def _prepare(text: str) -> Optional[str]:
-    """R3, R4: tidy dashes and spaces, and refuse any word the library would drop or guess."""
-    tidy = _LETTER_DASH_RE.sub(" - ", text.replace("\u2013", "-").replace("\u2014", "-"))
+    """R3, R4: tidy the text, and refuse any word or number the library would drop or guess."""
+    tidy = _APOSTROPHE_DECADE_RE.sub(r"\1s", text.replace("\u2013", "-").replace("\u2014", "-"))
+    tidy = _CIRCA_RE.sub("circa", _LETTER_DASH_RE.sub(" - ", tidy))
     tidy = re.sub(r"\s+", " ", tidy).strip()
-    if any(word.casefold() not in _WORDS for word in re.findall(r"[^\W\d_]+", tidy)):
+    words = {word.casefold() for word in re.findall(r"[^\W\d_]+", tidy)}
+    if not words <= _WORDS or re.search(r"\d\d00s", tidy):
+        return None
+    if not words & _MONTH_WORDS and any(len(number) != 4 for number in re.findall(r"\d+", tidy)):
         return None
     return tidy
 
@@ -174,8 +177,11 @@ def _ask_library(text: str) -> Optional[str]:
     if not answer:
         return None
     years = {side[:4].replace("X", "0") for side in answer.split("/")}
-    if set(_YEAR4_RE.findall(text)) != years or (" - " in text and "/" not in answer):
+    if set(_YEAR4_RE.findall(text)) != years:
         return None
+    for typed, kept in _KEPT_MARKS:  # a mark the library drops would make the date look certain
+        if typed.search(text) and kept not in answer:
+            return None
     return answer
 
 
@@ -188,20 +194,11 @@ def _first_days(edtf: str) -> Optional[list[tuple[int, int, int]]]:
     for side in edtf.split("/"):
         try:
             day = parse_edtf(side).lower_strict()
-        except EDTFParseException:
+            datetime(day.tm_year, day.tm_mon, day.tm_mday)
+        except (EDTFParseException, ValueError):  # ValueError: a 29 February the library lets through
             return None
         days.append((day.tm_year, day.tm_mon, day.tm_mday))
     return days
-
-
-def _start_text(side: str) -> str:
-    """The first point of one side as truncated ISO."""
-    side = side.rstrip("~")
-    if side.endswith("X"):
-        return side[:3] + "0"
-    if re.search(r"-2[1-4]$", side):
-        return f"{side[:4]}-{_SEASON_START_MONTH[side[-2:]]:02d}"
-    return side
 
 
 def _build_approximate(edtf: str) -> CaptureDate | str:
@@ -211,7 +208,9 @@ def _build_approximate(edtf: str) -> CaptureDate | str:
         return CAPTURE_DATE_ERROR
     if len(days) == 2 and days[1] <= days[0]:
         return CAPTURE_SPAN_ERROR
-    return CaptureDate(edtf, "approximate", "", _start_text(edtf.split("/")[0]))
+    first = edtf.split("/")[0]
+    y, m, d = days[0]
+    return CaptureDate(edtf, "approximate", "", f"{y:04d}-{m:02d}-{d:02d}"[: len(first.rstrip("~"))])
 
 
 def _from_library(text: str) -> CaptureDate | str:
@@ -223,7 +222,9 @@ def _from_library(text: str) -> CaptureDate | str:
     candidates = [prepared]
     if sep and not _YEAR4_RE.search(left) and _YEAR4_RE.search(right):
         year = int(_YEAR4_RE.findall(right)[-1])  # R5: the start takes the end's year, else the year before
-        candidates = [f"{left} {year} - {right}", f"{left} {year - 1} - {right}"]
+        candidates = [f"{left} {year} - {right}"]
+        if {word.casefold() for word in re.findall(r"[^\W\d_]+", right)} & _MONTH_OR_SEASON_WORDS:
+            candidates.append(f"{left} {year - 1} - {right}")
     for index, candidate in enumerate(candidates):
         answer = _ask_library(candidate)
         if answer is None:
@@ -259,7 +260,7 @@ def _read(text: str) -> CaptureDate | str | None:
     if timed is not None:
         day = _day_from_words(timed.group("date"))
         return (_parse_exact(f"{day} {timed.group('time')}") if day else None) or CAPTURE_DATE_ERROR
-    if "/" in cleaned or ":" in cleaned:
+    if ":" in cleaned:
         return CAPTURE_DATE_ERROR
     return _from_library(cleaned)
 
