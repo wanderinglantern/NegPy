@@ -294,6 +294,9 @@ UNREADABLE = [
     "≈ 1998",
     "1990, 1990s",
     "Jun 1990, 1990s",
+    "Jun 14 1998 15",
+    "June 1998 2",
+    "June 14 1998 16",
 ]
 
 REVERSED = ["June - 1998", "1999 - 1998", "Aug 1998 - Jun 1998", "Jun - Jun 1998", "1998 - 1998", "1999/1998", "1998-23/1998-22"]
@@ -532,3 +535,20 @@ def test_search_text_reads_the_points_the_parse_kept(monkeypatch):
 @pytest.mark.parametrize("text", ["1998 - 1998", "Jun - Jun 1998", "1999 - 1998"])
 def test_a_span_that_does_not_end_later_says_it_must_end_after_it_starts(text):
     assert capture_date_problem(text) == "This span must end after it starts. Type the earlier date first."
+
+
+@pytest.mark.parametrize(
+    "text, stored",
+    [
+        ("Jun 14 1998", "1998-06-14"),
+        ("14 Jun 1998", "1998-06-14"),
+        ("1998 Jun 2", "1998-06-02"),
+        ("Jun 14, 1998 16:30", "1998-06-14 16:30"),
+        ("Jun 4 1998", "1998-06-04"),
+        ("Jun 14 - Jul 20 1998", "1998-06-14/1998-07-20"),
+    ],
+)
+def test_a_day_beside_a_month_word_reads(text, stored):
+    parsed = parse_capture_date(text)
+    assert parsed is not None
+    assert parsed.xmp_text() == stored

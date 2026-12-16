@@ -249,6 +249,17 @@ def _prepare(text: str) -> Optional[str]:
     return tidy
 
 
+def _numbers_are_days(text: str, answer: str) -> bool:
+    """With a month word present, each 1-2 digit number is a day of the answer and sits beside a month word."""
+    tokens = text.split()
+    is_month = [_words(token)[:1] != [] and _words(token)[0] in _MONTH_WORDS for token in tokens]
+    if not any(is_month):
+        return True
+    days = {int(m.group(1)) for side in answer.split("/") if (m := re.match(r"\d{4}-\d\d-(\d\d)", side))}
+    beside = [(i > 0 and is_month[i - 1]) or (i + 1 < len(tokens) and is_month[i + 1]) for i in range(len(tokens))]
+    return all(int(token) in days and beside[i] for i, token in enumerate(tokens) if token.isdigit() and len(token) <= 2)
+
+
 def _ask_library(text: str) -> Optional[str]:
     """The library's EDTF for text it must read in full, else None."""
     from edtf import text_to_edtf
@@ -258,6 +269,8 @@ def _ask_library(text: str) -> Optional[str]:
         return None
     years = {side[:4].replace("X", "0") for side in answer.split("/")}
     if set(_YEAR4_RE.findall(text)) != years:
+        return None
+    if not _numbers_are_days(text, answer):  # the library drops a number that is no day
         return None
     if "-" in text and "/" not in answer:  # a lone dash the library drops would make the date look certain
         return None
