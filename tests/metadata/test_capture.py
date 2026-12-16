@@ -385,8 +385,9 @@ SHOWN = [  # stored, display() with the default English names
     ("1998-24/1999-24", "Winter 1998 – Winter 1999"), ("1998-06/1999", "Jun 1998 – 1999"),
     ("199X", "1990s"), ("199X~", "circa 1990s"), ("1998~/1999", "circa 1998 – 1999"),
     ("1998-06-14/1998-06-20", "Jun 14, 1998 – Jun 20, 1998"),
+    ("190X", "1900 – 1909"), ("200X~", "circa 2000 – 2009"),
 ]  # fmt: skip
-_NO_PARSE_BACK = {"1998~/1999", "1998-06-14/1998-06-20"}
+_NO_PARSE_BACK = {"1998~/1999", "190X", "200X~"}  # a 00 decade shows as a span of years, which parses to 1900/1909
 _ITALIAN = "gen feb mar apr mag giu lug ago set ott nov dic".split()
 
 
@@ -410,6 +411,20 @@ class TestCaptureDateDisplay:
         parsed = parse_capture_date(shown)
         assert parsed is not None
         assert parsed.xmp_text() == stored
+
+    def test_a_decade_ending_in_00_is_not_shown_as_a_century(self):
+        assert capture_date_text("190X") == "1900 – 1909"
+        assert capture_date_text("199X") == "1990s"
+
+    def test_every_shown_season_name_is_a_word_the_parser_reads(self):
+        from negpy.features.metadata.capture import _MONTH_OR_SEASON_WORDS, _SEASON_NAMES
+
+        assert {name.casefold() for name in _SEASON_NAMES} <= _MONTH_OR_SEASON_WORDS
+        assert "autumn" in _MONTH_OR_SEASON_WORDS
+
+    def test_a_legacy_exact_date_keeps_its_bytes(self):
+        assert capture_date_from_entry("Jul 4, 1998", "1998-7-4") == "1998-7-4"
+        assert capture_entry_problem("Jul 4, 1998", "1998-7-4") == ""
 
     def test_date_only_drops_the_time(self):
         assert capture_date_text("1998-07-14 16:30", date_only=True) == "Jul 14, 1998"

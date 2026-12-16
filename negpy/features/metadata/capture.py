@@ -31,9 +31,10 @@ _MIN_YEAR = 1800
 _MAX_YEAR = 2999
 
 _POINT = r"\d{4}(?:-(?:0[1-9]|1[0-2])(?:-[0-3]\d)?)?"  # year, month or day
-_SEASON = r"\d{4}-2[1-4]"  # 21 spring, 22 summer, 23 fall, 24 winter
+_SEASON = r"(\d{4})-2([1-4])"  # 21 spring, 22 summer, 23 fall, 24 winter
+_DECADE = r"(\d{3})X"
 _SIDE = rf"(?:{_SEASON}|{_POINT}~?)"
-_APPROX_RE = re.compile(rf"^(?:\d{{3}}X~?|{_SEASON}|{_POINT}~|{_SIDE}/{_SIDE})$")
+_APPROX_RE = re.compile(rf"^(?:{_DECADE}~?|{_SEASON}|{_POINT}~|{_SIDE}/{_SIDE})$")
 
 _MONTH_NAMES = (
     "January", "February", "March", "April", "May", "June",
@@ -42,7 +43,7 @@ _MONTH_NAMES = (
 _SEASON_NAMES = (mark("Spring"), mark("Summer"), mark("Fall"), mark("Winter"))  # codes 21 to 24
 _SPAN_JOINER = " \u2013 "
 _MONTH_WORDS = frozenset({name.casefold() for name in _MONTH_NAMES} | {name[:3].casefold() for name in _MONTH_NAMES} | {"sept"})
-_MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {"spring", "summer", "fall", "autumn", "winter"}
+_MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {name.casefold() for name in _SEASON_NAMES} | {"autumn"}
 _WORDS = _MONTH_OR_SEASON_WORDS | {"circa", "s"}
 _CIRCA_WORDS = ("circa", "c", "ca", "about", "around", "approx", "approximately")
 _WORD_YEAR_RE = re.compile(rf"(?<![\w-])({'|'.join(sorted(_MONTH_OR_SEASON_WORDS | set(_CIRCA_WORDS)))})-(\d{{4}})(?![\w-])", re.IGNORECASE)
@@ -66,8 +67,8 @@ def _month_name(month: int) -> str:
     return _month_name_provider(month) if _month_name_provider is not None else _MONTH_NAMES[month - 1][:3]
 
 
-_SHOWN_SEASON_RE = re.compile(r"^(\d{4})-2([1-4])$")
-_SHOWN_DECADE_RE = re.compile(r"^(\d{3})X$")
+_SHOWN_SEASON_RE = re.compile(rf"^{_SEASON}$")
+_SHOWN_DECADE_RE = re.compile(rf"^{_DECADE}$")
 _SHOWN_POINT_RE = re.compile(r"^(\d{4})(?:-(\d\d)(?:-(\d\d)(?: (.+))?)?)?$")
 
 
@@ -76,9 +77,12 @@ def _show_side(side: str, date_only: bool) -> tuple[str, str, str]:
     if (m := _SHOWN_SEASON_RE.match(side)) is not None:
         return "season", m.group(1), tr(_SEASON_NAMES[int(m.group(2)) - 1])
     if (m := _SHOWN_DECADE_RE.match(side)) is not None:
-        return "other", "", tr("{decade}s", decade=f"{m.group(1)}0")
-    if (m := _SHOWN_POINT_RE.match(side)) is None:
-        return "other", "", side
+        first = f"{m.group(1)}0"
+        if first.endswith("00"):  # "1900s" reads as the century
+            return "other", "", f"{first}{_SPAN_JOINER}{first[:3]}9"
+        return "other", "", tr("{decade}s", decade=first)
+    m = _SHOWN_POINT_RE.match(side)
+    assert m is not None  # every stored side is a season, a decade or a point
     year, month, day, time = m.groups()
     if month is None:
         return "other", "", year
@@ -130,7 +134,7 @@ class CaptureDate:
         sides = [_show_side(side.rstrip("~"), date_only) for side in stored.split("/")]
         if len(sides) == 2 and sides[0][0] == sides[1][0] != "other" and sides[0][1] == sides[1][1]:
             sides[0] = ("other", "", sides[0][2])  # one year names both ends once
-        shown = _SPAN_JOINER.join(name if kind == "other" and not year else f"{name} {year}" for kind, year, name in sides)
+        shown = _SPAN_JOINER.join(name if not year else f"{name} {year}" for kind, year, name in sides)
         return tr("circa {date}", date=shown) if "~" in stored else shown
 
 
