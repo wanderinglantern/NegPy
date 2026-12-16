@@ -1,4 +1,5 @@
 import ast
+import io
 import os
 from pathlib import Path
 
@@ -183,3 +184,25 @@ def pytest_runtestloop(session):
         GPUDevice.destroy_singleton()
     except Exception:
         pass
+
+
+@pytest.fixture
+def sidebar(monkeypatch):
+    from negpy.desktop.view.sidebar import metadata as metadata_module
+    from negpy.desktop.view.sidebar.metadata import MetadataSidebar
+    from negpy.features.metadata.gear_models import GearLibrary
+
+    monkeypatch.setattr(metadata_module.GearProfiles, "load_library", staticmethod(GearLibrary))
+    controller = FakeController()
+    controller.session.update_config = lambda config, **_kwargs: setattr(controller.state, "config", config)
+    panel = MetadataSidebar(controller)
+    yield panel
+    panel.close()
+
+
+def jpeg_bytes() -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), (10, 20, 30)).save(buf, "JPEG")
+    return buf.getvalue()

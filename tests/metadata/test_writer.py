@@ -9,6 +9,7 @@ import pytest
 import tifffile
 from PIL import Image, ImageCms
 
+from conftest import jpeg_bytes
 from negpy.features.metadata.gear_models import GearLibrary
 from negpy.features.metadata.models import MetadataConfig
 from negpy.features.metadata.payload import build_metadata_payload
@@ -400,14 +401,6 @@ class TestDecodeAscii:
             desc.value.encode("ascii")
 
 
-def _jpeg_bytes() -> bytes:
-    from PIL import Image
-
-    buf = io.BytesIO()
-    Image.new("RGB", (16, 16), (10, 20, 30)).save(buf, "JPEG")
-    return buf.getvalue()
-
-
 def _source_exif(exif: dict | None = None) -> dict:
     return {"0th": {}, "Exif": dict(exif or {}), "GPS": {}, "Interop": {}, "1st": {}}
 
@@ -416,7 +409,7 @@ class TestApproximateCaptureDate:
     @staticmethod
     def _embed(date: str) -> tuple[bytes, dict]:
         source = _source_exif({piexif.ExifIFD.DateTimeOriginal: b"2026:07:03 18:51:59", piexif.ExifIFD.OffsetTimeOriginal: b"-06:00"})
-        out = embed_metadata(_jpeg_bytes(), MetadataConfig(capture_date=date), source, gear=GearLibrary())
+        out = embed_metadata(jpeg_bytes(), MetadataConfig(capture_date=date), source, gear=GearLibrary())
         return out, piexif.load(out)["Exif"]
 
     def test_a_span_writes_its_first_day_and_the_edtf(self) -> None:
@@ -455,7 +448,7 @@ class TestApproximateCaptureDate:
 class TestCaptureDateAndPlace:
     def test_capture_date_replaces_the_scan_timestamp(self) -> None:
         source = _source_exif({piexif.ExifIFD.DateTimeOriginal: b"2026:07:03 18:51:59"})
-        out = embed_metadata(_jpeg_bytes(), MetadataConfig(capture_date="1998-07-14 16:30+02:00"), source)
+        out = embed_metadata(jpeg_bytes(), MetadataConfig(capture_date="1998-07-14 16:30+02:00"), source)
         exif = piexif.load(out)["Exif"]
         assert exif[piexif.ExifIFD.DateTimeOriginal] == b"1998:07:14 16:30:00"
         assert exif[piexif.ExifIFD.OffsetTimeOriginal] == b"+02:00"
@@ -463,14 +456,14 @@ class TestCaptureDateAndPlace:
         assert exif[piexif.ExifIFD.DateTimeDigitized] == b"2026:07:03 18:51:59"
 
     def test_partial_date_is_padded_for_exif_and_kept_in_xmp(self) -> None:
-        out = embed_metadata(_jpeg_bytes(), MetadataConfig(capture_date="1998"), _source_exif())
+        out = embed_metadata(jpeg_bytes(), MetadataConfig(capture_date="1998"), _source_exif())
         assert piexif.load(out)["Exif"][piexif.ExifIFD.DateTimeOriginal] == b"1998:01:01 00:00:00"
         assert b"<photoshop:DateCreated>1998</photoshop:DateCreated>" in out
         assert b"<negpy:CaptureDatePrecision>year</negpy:CaptureDatePrecision>" in out
 
     def test_unset_capture_date_leaves_the_source_timestamp_alone(self) -> None:
         source = _source_exif({piexif.ExifIFD.DateTimeOriginal: b"2026:07:03 18:51:59"})
-        out = embed_metadata(_jpeg_bytes(), MetadataConfig(), source)
+        out = embed_metadata(jpeg_bytes(), MetadataConfig(), source)
         exif = piexif.load(out)["Exif"]
         assert exif[piexif.ExifIFD.DateTimeOriginal] == b"2026:07:03 18:51:59"
         assert piexif.ExifIFD.DateTimeDigitized not in exif
@@ -482,7 +475,7 @@ class TestCaptureDateAndPlace:
             location_city="Sydney",
             location_country="Australia",
         )
-        out = embed_metadata(_jpeg_bytes(), config, _source_exif())
+        out = embed_metadata(jpeg_bytes(), config, _source_exif())
         gps = piexif.load(out)["GPS"]
         assert gps[piexif.GPSIFD.GPSLatitudeRef] == b"S"
         assert gps[piexif.GPSIFD.GPSLongitudeRef] == b"E"
@@ -515,13 +508,13 @@ class TestSourceGps:
         return source
 
     def test_source_position_survives_when_no_place_is_set(self) -> None:
-        out = embed_metadata(_jpeg_bytes(), MetadataConfig(), self._with_gps())
+        out = embed_metadata(jpeg_bytes(), MetadataConfig(), self._with_gps())
         assert piexif.load(out)["GPS"] == self._SOURCE_GPS
 
     def test_picked_place_replaces_the_whole_source_block(self) -> None:
         """Keeping the scan's altitude or heading beside our coordinates would mix two places."""
         config = MetadataConfig(gps_latitude=35.6762, gps_longitude=139.6503)
-        out = embed_metadata(_jpeg_bytes(), config, self._with_gps())
+        out = embed_metadata(jpeg_bytes(), config, self._with_gps())
         gps = piexif.load(out)["GPS"]
         assert piexif.GPSIFD.GPSAltitude not in gps
         assert gps[piexif.GPSIFD.GPSLongitudeRef] == b"E"
@@ -696,7 +689,7 @@ class TestExifAsciiTransliteration:
     def test_description_separator_survives_as_ascii(self) -> None:
         """ImageDescription joins its parts with a bullet, which is not ASCII."""
         config = MetadataConfig(camera_make="Nikon", camera_model="FM2", film="Portra 400")
-        out = embed_metadata(_jpeg_bytes(), config, None)
+        out = embed_metadata(jpeg_bytes(), config, None)
 
         description = piexif.load(out)["0th"][piexif.ImageIFD.ImageDescription].decode("ascii")
         assert "?" not in description
@@ -704,7 +697,7 @@ class TestExifAsciiTransliteration:
 
     def test_sheet_film_size_keeps_its_dimensions(self) -> None:
         """4×5 must not reach EXIF as 4?5."""
-        out = embed_metadata(_jpeg_bytes(), MetadataConfig(format="4×5", film="HP5"), None)
+        out = embed_metadata(jpeg_bytes(), MetadataConfig(format="4×5", film="HP5"), None)
 
         comment = piexif.load(out)["Exif"][piexif.ExifIFD.UserComment].decode("ascii")
         assert "4x5" in comment and "?" not in comment

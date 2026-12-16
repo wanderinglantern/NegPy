@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import io
 from dataclasses import replace
 
 import piexif
 import pytest
-from PIL import Image
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
@@ -26,22 +24,11 @@ from negpy.features.metadata.gear_models import GearLibrary
 from negpy.features.metadata.writer import embed_metadata
 from negpy.kernel.system import i18n
 from negpy.kernel.system.i18n import tr
-from conftest import FakeController
-from negpy.desktop.view.sidebar import metadata as metadata_module
+from conftest import jpeg_bytes
 from negpy.desktop.view.sidebar.metadata import MetadataSidebar
 from test_metadata_sidebar import _set_metadata
 
 _RED = f"border: 1px solid {THEME.error};"
-
-
-@pytest.fixture
-def sidebar(monkeypatch):
-    monkeypatch.setattr(metadata_module.GearProfiles, "load_library", staticmethod(GearLibrary))
-    controller = FakeController()
-    controller.session.update_config = lambda config, **_kwargs: setattr(controller.state, "config", config)
-    panel = MetadataSidebar(controller)
-    yield panel
-    panel.close()
 
 
 @pytest.fixture
@@ -51,12 +38,6 @@ def italian():
     yield
     i18n.configure("en")
     set_month_names(None)
-
-
-def _jpeg() -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGB", (16, 16), (10, 20, 30)).save(buf, "JPEG")
-    return buf.getvalue()
 
 
 def _persist(panel) -> None:
@@ -75,7 +56,7 @@ def test_type_save_reload_export_reread(sidebar) -> None:
     assert sidebar.capture_date_edit.styleSheet() == ""
 
     empty_source = {"0th": {}, "Exif": {}, "GPS": {}, "Interop": {}, "1st": {}}
-    out = embed_metadata(_jpeg(), config.metadata, empty_source, gear=GearLibrary())
+    out = embed_metadata(jpeg_bytes(), config.metadata, empty_source, gear=GearLibrary())
     assert piexif.load(out)["Exif"][piexif.ExifIFD.DateTimeOriginal] == b"1998:06:01 00:00:00"
     assert b"<negpy:CaptureDate>1998-06/1998-08</negpy:CaptureDate>" in out
 

@@ -27,14 +27,6 @@ if not QApplication.instance():
     _app = QApplication(sys.argv)
 
 
-@pytest.fixture
-def sidebar(monkeypatch) -> MetadataSidebar:
-    monkeypatch.setattr(metadata_module.GearProfiles, "load_library", staticmethod(GearLibrary))
-    controller = FakeController()
-    controller.session.update_config = lambda config, **_kwargs: setattr(controller.state, "config", config)
-    return MetadataSidebar(controller)
-
-
 def _set_metadata(sidebar: MetadataSidebar, **changes) -> None:
     state = sidebar.state
     state.config = replace(state.config, metadata=replace(state.config.metadata, **changes))
