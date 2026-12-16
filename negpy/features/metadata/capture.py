@@ -18,13 +18,14 @@ CAPTURE_DATE_HINT = mark("1998-07-14, Summer 1998, circa 1998 or 1998 - 1999")
 CAPTURE_DATE_ERROR = mark("NegPy cannot read this date. Type it like 1998-07-14, Jul 1998, Summer 1998, circa 1998 or 1998 - 1999.")
 CAPTURE_SPAN_ERROR = mark("This span ends before it starts. Type the earlier date first.")
 
+_OFFSET = r"Z|[+-]\d{2}:?\d{2}"
 _DATE_RE = re.compile(
     r"^(?P<y>\d{4})"
     r"(?:-(?P<mo>\d{1,2})"
     r"(?:-(?P<d>\d{1,2})"
     r"(?:[ T](?P<h>\d{1,2}):(?P<mi>\d{2})"
     r"(?::(?P<s>\d{2}))?"
-    r"\s*(?P<tz>Z|[+-]\d{2}:?\d{2})?)?)?)?$"
+    rf"\s*(?P<tz>{_OFFSET})?)?)?)?$"
 )
 
 _MIN_YEAR = 1800
@@ -51,7 +52,7 @@ _CIRCA_RE = re.compile(rf"\b(?:{'|'.join(_CIRCA_WORDS)})\b\.?", re.IGNORECASE)
 _APOSTROPHE_DECADE_RE = re.compile(r"(\d{4})['\u2019]s")
 _YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
 _LETTER_DASH_RE = re.compile(r"(?<=[^\W\d_])\s*-\s*|\s*-\s*(?=[^\W\d_])")
-_TIME_RE = re.compile(r"^(?P<date>.*?\S)\s+(?P<time>\d{1,2}:\d{2}(?::\d{2})?\s*(?:Z|[+-]\d{2}:?\d{2})?)$")
+_TIME_RE = re.compile(rf"^(?P<date>.*?\S)\s+(?P<time>\d{{1,2}}:\d{{2}}(?::\d{{2}})?\s*(?:{_OFFSET})?)$")
 
 
 _month_name_provider: Callable[[int], str] | None = None  # shown names only: typed words stay English
