@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from negpy.kernel.system.i18n import mark
+from negpy.kernel.system.i18n import mark, tr
 import math
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
-from typing import Optional
+from typing import Callable, Optional
 
 import piexif
 
@@ -39,6 +39,8 @@ _MONTH_NAMES = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )  # fmt: skip
+_SEASON_NAMES = (mark("Spring"), mark("Summer"), mark("Fall"), mark("Winter"))  # codes 21 to 24
+_SPAN_JOINER = " \u2013 "
 _MONTH_WORDS = frozenset({name.casefold() for name in _MONTH_NAMES} | {name[:3].casefold() for name in _MONTH_NAMES} | {"sept"})
 _MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {"spring", "summer", "fall", "autumn", "winter"}
 _WORDS = _MONTH_OR_SEASON_WORDS | {"circa", "s"}
@@ -49,6 +51,42 @@ _APOSTROPHE_DECADE_RE = re.compile(r"(\d{4})['\u2019]s")
 _YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
 _LETTER_DASH_RE = re.compile(r"(?<=[^\W\d_])\s*-\s*|\s*-\s*(?=[^\W\d_])")
 _TIME_RE = re.compile(r"^(?P<date>.*?\S)\s+(?P<time>\d{1,2}:\d{2}(?::\d{2})?\s*(?:Z|[+-]\d{2}:?\d{2})?)$")
+
+
+_month_name_provider: Callable[[int], str] | None = None  # shown names only: typed words stay English
+
+
+def set_month_names(provider: Callable[[int], str] | None) -> None:
+    """Install the short month names the display uses (1 to 12); None restores English."""
+    global _month_name_provider
+    _month_name_provider = provider
+
+
+def _month_name(month: int) -> str:
+    return _month_name_provider(month) if _month_name_provider is not None else _MONTH_NAMES[month - 1][:3]
+
+
+_SHOWN_SEASON_RE = re.compile(r"^(\d{4})-2([1-4])$")
+_SHOWN_DECADE_RE = re.compile(r"^(\d{3})X$")
+_SHOWN_POINT_RE = re.compile(r"^(\d{4})(?:-(\d\d)(?:-(\d\d)(?: (.+))?)?)?$")
+
+
+def _show_side(side: str, date_only: bool) -> tuple[str, str, str]:
+    """(kind, year, text without the year) of one stored side; kind is season, month or other."""
+    if (m := _SHOWN_SEASON_RE.match(side)) is not None:
+        return "season", m.group(1), tr(_SEASON_NAMES[int(m.group(2)) - 1])
+    if (m := _SHOWN_DECADE_RE.match(side)) is not None:
+        return "other", "", tr("{decade}s", decade=f"{m.group(1)}0")
+    if (m := _SHOWN_POINT_RE.match(side)) is None:
+        return "other", "", side
+    year, month, day, time = m.groups()
+    if month is None:
+        return "other", "", year
+    name = _month_name(int(month))
+    if day is None:
+        return "month", year, name
+    shown = f"{name} {int(day)},"
+    return "other", "", f"{shown} {year}" + (f" {time}" if time and not date_only else "")
 
 
 @dataclass(frozen=True)
@@ -85,6 +123,15 @@ class CaptureDate:
 
     def sort_text(self) -> str:
         return self.start or self.text
+
+    def display(self, date_only: bool = False) -> str:
+        """The text a person reads; `date_only` drops the time of an exact date."""
+        stored = f"{self.text}{self.tz_offset}"
+        sides = [_show_side(side.rstrip("~"), date_only) for side in stored.split("/")]
+        if len(sides) == 2 and sides[0][0] == sides[1][0] != "other" and sides[0][1] == sides[1][1]:
+            sides[0] = ("other", "", sides[0][2])  # one year names both ends once
+        shown = _SPAN_JOINER.join(name if kind == "other" and not year else f"{name} {year}" for kind, year, name in sides)
+        return tr("circa {date}", date=shown) if "~" in stored else shown
 
 
 def _parts(cd: CaptureDate) -> tuple[int, int, int, int, int, int]:
@@ -283,6 +330,34 @@ def capture_date_problem(text: str) -> str:
     """The message for unreadable text; empty when the text is blank or readable."""
     result = _read(text)
     return result if isinstance(result, str) else ""
+
+
+def capture_date_text(stored: str, *, date_only: bool = False) -> str:
+    """What every surface shows for a stored capture date."""
+    parsed = parse_capture_date(stored)
+    if parsed is None:
+        text = stored.strip()
+        return text[:10] if date_only else text
+    return parsed.display(date_only)
+
+
+def capture_date_from_entry(typed: str, stored: str) -> str:
+    """What a form saves: the stored text when the field was left as shown (R1), else the typed date."""
+    text = typed.strip()
+    if not text:
+        return ""
+    if text == capture_date_text(stored):
+        return stored
+    parsed = parse_capture_date(text)
+    return parsed.xmp_text() if parsed is not None else stored
+
+
+def capture_entry_problem(typed: str, stored: str) -> str:
+    """What a form shows as its error; empty for blank text or the field left as shown."""
+    text = typed.strip()
+    if not text or text == capture_date_text(stored):
+        return ""
+    return capture_date_problem(text)
 
 
 _OSM_HASH_RE = re.compile(r"map=\d+(?:\.\d+)?/(-?\d+(?:\.\d+)?)/(-?\d+(?:\.\d+)?)")

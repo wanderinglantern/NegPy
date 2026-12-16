@@ -8,13 +8,17 @@ from negpy.features.metadata.capture import (
     CAPTURE_DATE_ERROR,
     CAPTURE_SPAN_ERROR,
     PRECISIONS,
+    capture_date_from_entry,
     capture_date_problem,
+    capture_date_text,
+    capture_entry_problem,
     deg2tile,
     exif_gps_rationals,
     format_coords,
     parse_capture_date,
     parse_coords,
     place_summary,
+    set_month_names,
     tile2deg,
     xmp_gps,
 )
@@ -368,3 +372,80 @@ class TestApproximateDates:
     @pytest.mark.parametrize("text", ["", "   "])
     def test_blank_has_no_problem(self, text):
         assert capture_date_problem(text) == ""
+
+
+SHOWN = [  # stored, display() with the default English names
+    ("1998", "1998"), ("1998-07", "Jul 1998"), ("1998-07-04", "Jul 4, 1998"), ("1998-07-14 16:30", "Jul 14, 1998 16:30"),
+    ("1998-07-14 16:30:05", "Jul 14, 1998 16:30:05"), ("1998-07-14 16:30+02:00", "Jul 14, 1998 16:30+02:00"),
+    ("1998-12/1999-02", "Dec 1998 – Feb 1999"),
+    ("1998~", "circa 1998"), ("1998-06~", "circa Jun 1998"), ("1998-06-14~", "circa Jun 14, 1998"),
+    ("1998-21", "Spring 1998"), ("1998-22", "Summer 1998"), ("1998-23", "Fall 1998"), ("1998-24", "Winter 1998"),
+    ("1998/1999", "1998 – 1999"), ("1998-06/1998-08", "Jun – Aug 1998"), ("1998-11/1999-02", "Nov 1998 – Feb 1999"),
+    ("1998-22/1998-23", "Summer – Fall 1998"), ("1998-23/1999-21", "Fall 1998 – Spring 1999"),
+    ("1998-24/1999-24", "Winter 1998 – Winter 1999"), ("1998-06/1999", "Jun 1998 – 1999"),
+    ("199X", "1990s"), ("199X~", "circa 1990s"), ("1998~/1999", "circa 1998 – 1999"),
+    ("1998-06-14/1998-06-20", "Jun 14, 1998 – Jun 20, 1998"),
+]  # fmt: skip
+_NO_PARSE_BACK = {"1998~/1999", "1998-06-14/1998-06-20"}
+_ITALIAN = "gen feb mar apr mag giu lug ago set ott nov dic".split()
+
+
+@pytest.fixture
+def italian_months():
+    set_month_names(lambda m: _ITALIAN[m - 1])
+    yield
+    set_month_names(None)
+
+
+class TestCaptureDateDisplay:
+    @pytest.mark.parametrize("stored, shown", SHOWN)
+    def test_each_form_reads_as_a_person_writes_it(self, stored, shown):
+        parsed = parse_capture_date(stored)
+        assert parsed is not None
+        assert parsed.display() == shown
+        assert capture_date_text(stored) == shown
+
+    @pytest.mark.parametrize("stored, shown", [row for row in SHOWN if row[0] not in _NO_PARSE_BACK])
+    def test_shown_text_parses_back(self, stored, shown):
+        parsed = parse_capture_date(shown)
+        assert parsed is not None
+        assert parsed.xmp_text() == stored
+
+    def test_date_only_drops_the_time(self):
+        assert capture_date_text("1998-07-14 16:30", date_only=True) == "Jul 14, 1998"
+        assert capture_date_text("1998-22", date_only=True) == "Summer 1998"
+
+    def test_unparseable_stored_text_is_shown_as_it_is(self):
+        assert capture_date_text(" hello ") == "hello"
+        assert capture_date_text(" hello world ", date_only=True) == "hello worl"
+
+    def test_month_names_come_from_the_provider(self, italian_months):
+        assert capture_date_text("1998-06/1998-08") == "giu – ago 1998"
+        assert capture_date_text("1998-07-14") == "lug 14, 1998"
+
+    def test_the_provider_leaves_typed_words_english(self, italian_months):
+        parsed = parse_capture_date("Jun - Aug 1998")
+        assert parsed is not None and parsed.xmp_text() == "1998-06/1998-08"
+        assert parse_capture_date("giu 1998") is None
+
+    def test_entry_rules(self):
+        assert capture_date_from_entry("", "1998") == ""
+        assert capture_date_from_entry("1998/7/4 16:30", "") == "1998-07-04 16:30"
+        assert capture_date_from_entry("Summer 1998", "1998") == "1998-22"
+        assert capture_date_from_entry("Sumer 1998", "1998-07") == "1998-07"
+        assert capture_date_from_entry("1999 - 1998", "1998-07") == "1998-07"
+
+    @pytest.mark.parametrize("stored, shown", SHOWN)
+    def test_shown_text_saves_the_stored_bytes(self, stored, shown):
+        assert capture_date_from_entry(shown, stored) == stored
+        assert capture_entry_problem(shown, stored) == ""
+
+    def test_shown_text_in_another_language_saves_the_stored_bytes(self, italian_months):
+        assert capture_date_from_entry("giu – ago 1998", "1998-06/1998-08") == "1998-06/1998-08"
+        assert capture_entry_problem("giu – ago 1998", "1998-06/1998-08") == ""
+        assert parse_capture_date("giu – ago 1998") is None
+
+    def test_entry_problem(self):
+        assert capture_entry_problem("", "1998") == ""
+        assert capture_entry_problem("Sumer 1998", "") == CAPTURE_DATE_ERROR
+        assert capture_entry_problem("1999 - 1998", "") == CAPTURE_SPAN_ERROR
