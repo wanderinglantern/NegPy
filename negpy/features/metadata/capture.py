@@ -42,6 +42,7 @@ _MONTH_NAMES = (
 _MONTH_WORDS = frozenset({name.casefold() for name in _MONTH_NAMES} | {name[:3].casefold() for name in _MONTH_NAMES} | {"sept"})
 _MONTH_OR_SEASON_WORDS = _MONTH_WORDS | {"spring", "summer", "fall", "autumn", "winter"}
 _WORDS = _MONTH_OR_SEASON_WORDS | {"circa", "s"}
+_WORD_YEAR_RE = re.compile(rf"(?<![\w-])({'|'.join(sorted(_MONTH_OR_SEASON_WORDS))})-(\d{{4}})(?![\w-])", re.IGNORECASE)
 _CIRCA_RE = re.compile(r"\b(?:circa|c|ca|about|around|approx|approximately)\b\.?", re.IGNORECASE)
 _APOSTROPHE_DECADE_RE = re.compile(r"(\d{4})['\u2019]s")
 _YEAR4_RE = re.compile(r"(?<!\d)\d{4}(?!\d)")
@@ -153,12 +154,19 @@ def _parse_exact(text: str) -> Optional[CaptureDate]:
     return CaptureDate(normalized, precision, _normalize_offset(tz) if tz and hour else "")
 
 
+def _words(text: str) -> set[str]:
+    return {word.casefold() for word in re.findall(r"[^\W\d_]+", text)}
+
+
 def _prepare(text: str) -> Optional[str]:
     """R3, R4: tidy the text, and refuse any word or number the library would drop or guess."""
     tidy = _APOSTROPHE_DECADE_RE.sub(r"\1s", text.replace("\u2013", "-").replace("\u2014", "-"))
+    if re.search(r"_|[^\w\s.,'\u2019-]", tidy):  # the library drops any other symbol
+        return None
+    tidy = _WORD_YEAR_RE.sub(r"\1 \2", tidy.replace(",", " "))  # a comma would make the library read a list and drop the rest
     tidy = _CIRCA_RE.sub("circa", _LETTER_DASH_RE.sub(" - ", tidy))
     tidy = re.sub(r"\s+", " ", tidy).strip()
-    words = {word.casefold() for word in re.findall(r"[^\W\d_]+", tidy)}
+    words = _words(tidy)
     if not words <= _WORDS or re.search(r"\d\d00s", tidy):
         return None
     if not words & _MONTH_WORDS and any(len(number) != 4 for number in re.findall(r"\d+", tidy)):
@@ -221,7 +229,7 @@ def _from_library(text: str) -> CaptureDate | str:
     if sep and not _YEAR4_RE.search(left) and _YEAR4_RE.search(right):
         year = int(_YEAR4_RE.findall(right)[-1])  # R5: the start takes the end's year, else the year before
         candidates = [f"{left} {year} - {right}"]
-        if {word.casefold() for word in re.findall(r"[^\W\d_]+", right)} & _MONTH_OR_SEASON_WORDS:
+        if _words(right) & _MONTH_OR_SEASON_WORDS:
             candidates.append(f"{left} {year - 1} - {right}")
     for index, candidate in enumerate(candidates):
         answer = _ask_library(candidate)
