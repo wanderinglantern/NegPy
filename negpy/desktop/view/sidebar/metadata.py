@@ -1004,22 +1004,26 @@ class MetadataSidebar(BaseSidebar):
         self._sync_scope_buttons()
 
     def _date_is_being_typed(self, stored: str) -> bool:
-        """True while the field holds the person's own text that the last save already stored."""
+        """True while the field holds the person's own text that the last save already stored.
+        Unreadable text stays after the field loses focus, so the error line keeps showing."""
         text = self.capture_date_edit.text()
         return (
-            self.capture_date_edit.hasFocus()
+            stored == self._date_from_field
             and bool(text.strip())
-            and stored == self._date_from_field
             and capture_date_from_entry(text, stored) == stored
+            and (self.capture_date_edit.hasFocus() or bool(capture_entry_problem(text, stored)))
         )
 
     def _show_date_text(self) -> None:
+        if self._dirty:
+            self.update_timer.stop()
+            self._persist_all_metadata_settings()
         stored = self.state.config.metadata.capture_date
-        if self._dirty or capture_entry_problem(self.capture_date_edit.text(), stored):
+        if capture_entry_problem(self.capture_date_edit.text(), stored):
             return
         self.capture_date_edit.blockSignals(True)
         try:
-            show_capture_date(self.capture_date_edit, self.capture_date_error, self.state.config.metadata.capture_date)
+            show_capture_date(self.capture_date_edit, self.capture_date_error, stored)
         finally:
             self.capture_date_edit.blockSignals(False)
 

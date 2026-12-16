@@ -467,6 +467,7 @@ class RollSettingsDialog(QDialog):
             row = _METADATA_ROWS[label]
             value = getattr(m, row.fields[0]) if len(row.fields) == 1 else tuple(getattr(m, f) for f in row.fields)
             lbl.setText(_fmt(value))
+        self._sync_apply()
 
     # ── footer / result ─────────────────────────────────────────────────
 

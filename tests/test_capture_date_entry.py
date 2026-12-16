@@ -10,7 +10,6 @@ import pytest
 from PIL import Image
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
 
 from negpy.desktop import month_names
 from negpy.desktop.month_names import qt_month_name
@@ -36,11 +35,13 @@ _RED = f"border: 1px solid {THEME.error};"
 
 
 @pytest.fixture
-def sidebar(monkeypatch) -> MetadataSidebar:
+def sidebar(monkeypatch):
     monkeypatch.setattr(metadata_module.GearProfiles, "load_library", staticmethod(GearLibrary))
     controller = FakeController()
     controller.session.update_config = lambda config, **_kwargs: setattr(controller.state, "config", config)
-    return MetadataSidebar(controller)
+    panel = MetadataSidebar(controller)
+    yield panel
+    panel.close()
 
 
 @pytest.fixture
@@ -159,12 +160,12 @@ def test_clearing_the_field_hides_the_error_and_clears_the_date(sidebar) -> None
     assert sidebar.state.config.metadata.capture_date == ""
 
 
-def test_a_reload_hides_the_error(sidebar) -> None:
+def test_loading_a_frame_hides_the_error(sidebar) -> None:
     _set_metadata(sidebar, capture_date="1998-22")
-    sidebar.sync_ui()
+    sidebar._on_file_selected("frame.dng")
     sidebar.capture_date_edit.setText("Sumer 1998")
     _persist(sidebar)
-    sidebar.sync_ui()
+    sidebar._on_file_selected("frame.dng")
     assert sidebar.capture_date_edit.text() == "Summer 1998"
     assert sidebar.capture_date_edit.styleSheet() == ""
     assert not sidebar.capture_date_error.isVisibleTo(sidebar)
@@ -230,7 +231,7 @@ def test_the_preview_follows_the_typed_date(sidebar) -> None:
 
 def _focus(panel: MetadataSidebar) -> None:
     panel.show()
-    QApplication.setActiveWindow(panel.window())
+    QTest.qWaitForWindowActive(panel.window())
     panel.capture_date_edit.setFocus()
     assert panel.capture_date_edit.hasFocus()
 
@@ -323,3 +324,34 @@ def test_leaving_the_field_keeps_unreadable_text_and_its_error(sidebar) -> None:
     assert sidebar.capture_date_edit.text() == "Sumer 1998"
     assert sidebar.capture_date_error.isVisibleTo(sidebar)
     assert sidebar.state.config.metadata.capture_date == "1998-07"
+
+
+def test_a_typo_left_on_screen_survives_reloads_until_another_frame_replaces_it(sidebar) -> None:
+    _set_metadata(sidebar, capture_date="1998-07")
+    sidebar.sync_ui()
+    _focus(sidebar)
+    sidebar.capture_date_edit.setText("Sumer 1998")
+    _persist(sidebar)
+    sidebar.capture_date_edit.clearFocus()
+    sidebar.capture_date_edit.editingFinished.emit()
+    sidebar.sync_ui()
+    assert sidebar.capture_date_edit.text() == "Sumer 1998"
+    assert sidebar.capture_date_error.isVisibleTo(sidebar)
+
+    sidebar._on_file_selected("frame.dng")
+    assert sidebar.capture_date_edit.text() == "Jul 1998"
+    assert not sidebar.capture_date_error.isVisibleTo(sidebar)
+
+
+def test_leaving_the_field_at_once_saves_then_shows_the_text_form(sidebar) -> None:
+    _focus(sidebar)
+    _type(sidebar, "1998-07-14")
+    sidebar.capture_date_edit.editingFinished.emit()
+    assert sidebar.state.config.metadata.capture_date == "1998-07-14"
+    assert sidebar.capture_date_edit.text() == "Jul 14, 1998"
+
+
+def test_no_metadata_window_stays_visible() -> None:
+    from PyQt6.QtWidgets import QApplication
+
+    assert not [w for w in QApplication.topLevelWidgets() if isinstance(w, MetadataSidebar) and w.isVisible()]
