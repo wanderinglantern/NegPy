@@ -182,12 +182,13 @@ def _ask_library(text: str) -> Optional[str]:
 def _first_days(edtf: str) -> Optional[list[tuple[int, int, int]]]:
     """The first day of each side of an approximate EDTF text, or None when the library cannot read a side."""
     from edtf import parse_edtf
+    from edtf.parser.edtf_exceptions import EDTFParseException
 
     days = []
     for side in edtf.split("/"):
         try:
             day = parse_edtf(side).lower_strict()
-        except Exception:  # noqa: BLE001 - the library raises pyparsing and ValueError types
+        except EDTFParseException:
             return None
         days.append((day.tm_year, day.tm_mon, day.tm_mday))
     return days
@@ -237,11 +238,11 @@ def _from_library(text: str) -> CaptureDate | str:
 
 
 def _day_from_words(text: str) -> Optional[str]:
-    """R8: the ISO day a typed date part names, or None when it is not exactly one day."""
+    """R8: the ISO text a typed date part names. Today's parser then refuses the time unless it is a day."""
     prepared = _prepare(text)
     answer = _ask_library(prepared) if prepared is not None else None
     parsed = _parse_exact(answer) if answer else None
-    return parsed.text if parsed is not None and parsed.precision == "day" else None
+    return parsed.text if parsed is not None else None
 
 
 def _read(text: str) -> CaptureDate | str | None:
